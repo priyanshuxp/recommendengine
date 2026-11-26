@@ -1,187 +1,69 @@
-from data_loader import DataLoader
-from engine.algorithms.popularity import PopularityAlgorithm
+import pytest
+import pandas as pd
+from core.services.popular_products import PopularityService
 
 
-def create_algorithm():
-    data = DataLoader().load()
+@pytest.fixture
+def popularity_setup():
+    products = pd.DataFrame([
+        {"product_id": "p1", "tenant_id": "t1", "name": "Laptop Pro", "category": "Laptops", "price": 60000.0, "is_active": True},
+        {"product_id": "p2", "tenant_id": "t1", "name": "Laptop Air", "category": "Laptops", "price": 45000.0, "is_active": True},
+        {"product_id": "p3", "tenant_id": "t1", "name": "Wireless Mouse", "category": "Accessories", "price": 1000.0, "is_active": True},
+        {"product_id": "p4", "tenant_id": "t1", "name": "Old Cable", "category": "Accessories", "price": 300.0, "is_active": False},
+        {"product_id": "p5", "tenant_id": "t2", "name": "Competitor Phone", "category": "Phones", "price": 20000.0, "is_active": True},
+    ])
 
-    return PopularityAlgorithm(
-        products=data.get_products(),
-        orders=data.get_orders(),
-        order_items=data.get_order_items(),
-    )
+    orders = pd.DataFrame([
+        {"order_id": "o1", "tenant_id": "t1", "customer_id": "c1"},
+        {"order_id": "o2", "tenant_id": "t1", "customer_id": "c2"},
+        {"order_id": "o3", "tenant_id": "t1", "customer_id": "c3"},
+    ])
 
+    order_items = pd.DataFrame([
+        {"order_id": "o1", "tenant_id": "t1", "product_id": "p1", "quantity": 1},
+        {"order_id": "o2", "tenant_id": "t1", "product_id": "p1", "quantity": 2},
+        {"order_id": "o3", "tenant_id": "t1", "product_id": "p3", "quantity": 5},
+    ])
 
-def test_popularity_returns_recommendations():
-    algorithm = create_algorithm()
-
-    data = DataLoader().load()
-
-    tenant_id = data.get_tenants().iloc[0]["tenant_id"]
-
-    tenant_products = data.get_products()[
-        data.get_products()["tenant_id"] == tenant_id
-    ]
-
-    product_id = tenant_products.iloc[0]["product_id"]
-
-    recommendations = algorithm.recommend(
-        tenant_id=tenant_id,
-        product_id=product_id,
-        limit=5,
-    )
-
-    assert len(recommendations) <= 5
+    return PopularityService(products, orders, order_items)
 
 
-def test_requested_product_is_not_recommended():
-    algorithm = create_algorithm()
-
-    data = DataLoader().load()
-
-    tenant_id = data.get_tenants().iloc[0]["tenant_id"]
-
-    tenant_products = data.get_products()[
-        data.get_products()["tenant_id"] == tenant_id
-    ]
-
-    product_id = tenant_products.iloc[0]["product_id"]
-
-    recommendations = algorithm.recommend(
-        tenant_id=tenant_id,
-        product_id=product_id,
-        limit=5,
-    )
-
-    recommended_ids = {
-        recommendation.product_id
-        for recommendation in recommendations
-    }
-
-    assert product_id not in recommended_ids
+def test_popularity_returns_recommendations(popularity_setup):
+    service = popularity_setup
+    recs = service.get_tenant_popular_products(tenant_id="t1", limit=5)
+    assert len(recs) > 0
+    assert len(recs) <= 5
 
 
-def test_recommendation_limit_is_respected():
-    algorithm = create_algorithm()
-
-    data = DataLoader().load()
-
-    tenant_id = data.get_tenants().iloc[0]["tenant_id"]
-
-    tenant_products = data.get_products()[
-        data.get_products()["tenant_id"] == tenant_id
-    ]
-
-    product_id = tenant_products.iloc[0]["product_id"]
-
-    recommendations = algorithm.recommend(
-        tenant_id=tenant_id,
-        product_id=product_id,
-        limit=3,
-    )
-
-    assert len(recommendations) <= 3
+def test_recommendation_limit_is_respected(popularity_setup):
+    service = popularity_setup
+    recs = service.get_tenant_popular_products(tenant_id="t1", limit=2)
+    assert len(recs) <= 2
 
 
-def test_zero_limit_returns_empty_list():
-    algorithm = create_algorithm()
-
-    data = DataLoader().load()
-
-    tenant_id = data.get_tenants().iloc[0]["tenant_id"]
-
-    tenant_products = data.get_products()[
-        data.get_products()["tenant_id"] == tenant_id
-    ]
-
-    product_id = tenant_products.iloc[0]["product_id"]
-
-    recommendations = algorithm.recommend(
-        tenant_id=tenant_id,
-        product_id=product_id,
-        limit=0,
-    )
-
-    assert recommendations == []
+def test_zero_limit_returns_empty_list(popularity_setup):
+    service = popularity_setup
+    recs = service.get_tenant_popular_products(tenant_id="t1", limit=0)
+    assert recs == []
 
 
-def test_recommendations_belong_to_same_tenant():
-    algorithm = create_algorithm()
-
-    data = DataLoader().load()
-
-    tenant_id = data.get_tenants().iloc[0]["tenant_id"]
-
-    tenant_products = data.get_products()[
-        data.get_products()["tenant_id"] == tenant_id
-    ]
-
-    product_id = tenant_products.iloc[0]["product_id"]
-
-    recommendations = algorithm.recommend(
-        tenant_id=tenant_id,
-        product_id=product_id,
-        limit=10,
-    )
-
-    recommended_ids = {
-        recommendation.product_id
-        for recommendation in recommendations
-    }
-
-    recommended_products = data.get_products()[
-        data.get_products()["product_id"].isin(
-            recommended_ids
-        )
-    ]
-
-    assert all(
-        recommended_products["tenant_id"] == tenant_id
-    )
+def test_recommendations_belong_to_same_tenant(popularity_setup):
+    service = popularity_setup
+    recs = service.get_tenant_popular_products(tenant_id="t1", limit=10)
+    for r in recs:
+        assert r.product_id != "p5"  # p5 belongs to t2
 
 
-def test_recommendations_are_active_products():
-    algorithm = create_algorithm()
+def test_recommendations_are_active_products(popularity_setup):
+    service = popularity_setup
+    recs = service.get_tenant_popular_products(tenant_id="t1", limit=10)
+    rec_ids = [r.product_id for r in recs]
+    assert "p4" not in rec_ids  # p4 is inactive
 
-    data = DataLoader().load()
 
-    tenant_id = data.get_tenants().iloc[0]["tenant_id"]
-
-    tenant_products = data.get_products()[
-        (
-            data.get_products()["tenant_id"] == tenant_id
-        )
-        &
-        (
-            data.get_products()["is_active"]
-            .astype(str)
-            .str.lower()
-            .isin(["true", "1", "yes"])
-        )
-    ]
-
-    product_id = tenant_products.iloc[0]["product_id"]
-
-    recommendations = algorithm.recommend(
-        tenant_id=tenant_id,
-        product_id=product_id,
-        limit=10,
-    )
-
-    recommended_ids = {
-        recommendation.product_id
-        for recommendation in recommendations
-    }
-
-    recommended_products = data.get_products()[
-        data.get_products()["product_id"].isin(
-            recommended_ids
-        )
-    ]
-
-    assert all(
-        recommended_products["is_active"]
-        .astype(str)
-        .str.lower()
-        .isin(["true", "1", "yes"])
-    )
+def test_category_level_popularity_filter(popularity_setup):
+    service = popularity_setup
+    recs = service.get_tenant_popular_products(tenant_id="t1", category="Accessories", limit=5)
+    assert len(recs) > 0
+    for r in recs:
+        assert r.category == "Accessories"

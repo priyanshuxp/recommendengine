@@ -1,0 +1,34 @@
+\section{FedCDR: Privacy-Preserving Federated Cross-Domain Recommendation with LDP (Yan et al., 2022)}
+\label{sec:yan2022}
+
+\subsection{What the Paper Tells: Defending Against Parameter Privacy Leakage}
+While early federated recommendation systems celebrated the fact that raw interaction data remains on local devices, subsequent security research revealed a severe vulnerability: intermediate model parameters, weight vectors, and gradient exchanges implicitly encode private user preferences. An adversary or semi-honest central server can execute model inversion and membership inference attacks to reconstruct a user's private purchase history from observed gradient trajectories.
+
+In their paper published in \textit{Digital Communications and Networks} (Elsevier, Vol.~8, No.~4, pp.~552--560, 2022, DOI: \texttt{10.1016/j.dcan.2022.04.034}), Yan et al.~\cite{yan2022fedcdr} investigate these privacy vulnerabilities within cross-domain recommendation. They propose an enhanced **FedCDR** architecture that combines decentralized federated learning with formal cryptographic perturbation:
+
+\begin{enumerate}
+    \item \textbf{Local On-Device Representation Learning:} User interaction logs remain strictly resident on client devices. A base recommendation model is optimized locally to produce user and item latent embeddings.
+    \item \textbf{Local Differential Privacy (LDP) Perturbation:} Before local model weights or gradient updates are uploaded to the central server, Yan et al. apply Local Differential Privacy (LDP) mechanisms. Controlled mathematical noise (Laplace or randomized response perturbation) is injected directly onto client parameter updates, providing rigorous, mathematically provable privacy bounds.
+    \item \textbf{Server-Side Embedding Transformation Network:} After aggregating LDP-perturbed representations across participating clients, the central server trains an embedding transformation network parameterized across bridge users who participate in both domains. The transformation model learns a mapping function to project source-domain user embeddings into the target-domain latent space, enabling predictions for cold-start users.
+\end{enumerate}
+
+\subsection{What Problem It Solves}
+Yan et al. address the **Gradient Leakage and Semi-Honest Server Threat** in cross-domain collaboration. In multi-party environments where domain operators or platform servers cannot be unconditionally trusted, simply retaining raw data locally is insufficient. Malicious or curious participants can intercept gradient exchanges to reconstruct user behaviors.
+
+By integrating LDP into federated cross-domain transfer, Yan et al. prove that a system can maintain strong privacy guarantees against membership inference while delivering recommendation performance competitive with centralized baselines. On real-world multi-domain datasets (including Douban Books and Movies), their empirical evaluations demonstrated that FedCDR achieves Root Mean Square Error (RMSE) and Mean Absolute Error (MAE) nearly identical to data-centralized models, establishing that formal privacy perturbation can be successfully introduced into cross-domain pipelines.
+
+\subsection{What Gaps Remain}
+When evaluated against the requirements of enterprise multi-tenant e-commerce SaaS platforms, several fundamental constraints emerge:
+
+\begin{enumerate}
+    \item \textbf{The Inherent Privacy-Utility Dilemma of Differential Privacy:} LDP guarantees privacy by injecting random noise into parameter updates. When the privacy budget $\epsilon$ is set to provide rigorous enterprise-grade protection, the injected noise inevitably distorts delicate collaborative signals, causing noticeable drops in recommendation quality.
+    \item \textbf{The Overlapping User Prerequisite:} Yan et al.'s embedding transformation layer requires a cohort of bridge users ($\mathcal{U}_O = \mathcal{U}_S \cap \mathcal{U}_T$) who maintain accounts in both domains. In multi-tenant e-commerce SaaS, independent merchant storefronts operate with completely disjoint customer populations and unlinked guest shoppers. Under zero user overlap, the server cannot train the cross-domain transformation network.
+    \item \textbf{Storefront Zero-Shot vs. User Few-Shot:} Yan et al. address cold-start for an individual user in an existing, warm target domain. They do not address the operational realities of bootstrapping an entirely new e-commerce storefront that has zero historical traffic and zero pre-existing sales.
+\end{enumerate}
+
+\subsection{How This Paper Helps Our Research}
+Yan et al.'s findings provide two vital lessons that shape our proposed architecture:
+\begin{itemize}
+    \item \textbf{Confirmation that Parameter Exchange Carries Privacy Risk:} Yan et al. prove that raw latent vector sharing across commercial boundaries is inherently unsafe. This validates our design choice: our SaaS recommendation framework completely avoids exchanging latent user vectors or deep gradient trajectories across merchant boundaries.
+    \item \textbf{Structural Privacy Over Noise Injection:} Rather than relying on LDP noise that damages recommendation precision, our framework achieves privacy-by-design by operating at a higher level of abstraction: **Privacy-Safe Aggregate Category Demand Transfer**. By extracting only macro-level category co-occurrence frequencies from mature donor stores, individual user identities and SKU-level transaction volumes are eliminated by construction, delivering absolute privacy without utility degradation.
+\end{itemize}

@@ -1,0 +1,1153 @@
+--- PAGE 1 ---
+FedCDR: Federated Cross-Domain Recommendation for
+Privacy-Preserving Rating Prediction
+Wu Meihan
+National University of Defense
+Technology
+Changsha, China
+meihanwu20@nudt.edu.cn
+Li Li∗
+University of Macau
+Macau, China
+LLiLi@um.edu.mo
+Chang Tao
+National University of Defense
+Technology
+Changsha, China
+changtao15@nudt.edu.cn
+Eric Rigall
+Ocean University of China
+Qingdao, China
+rigallericcharlesalaric@stu.ouc.edu.cn
+Wang Xiaodong
+National University of Defense
+Technology
+Changsha, China
+xdwang@nudt.edu.cn
+Xu Chengzhong
+University of Macau
+Macau, China
+czxu@um.edu.mo
+ABSTRACT
+The cold-start problem, faced when providing recommendations to
+newly joined users with no historical interaction record existing in
+the platform, is one of the most critical problems that negatively
+impact the performance of a recommendation system. Fortunately,
+cross-domain recommendation (CDR) is a promising approach for
+solving this problem, which can exploit the knowledge of these
+users from source domains to provide recommendations in the
+target domain. However, this method requires that the central server
+has the interaction behaviour data in both domains of all the users,
+which prevents users from participating due to privacy issues.
+In this work, we propose FedCDR, a federated learning based
+cross-domain recommendation system that effectively trains the
+recommendation model while keeping users’ raw data and private
+user-specific parameters located on their own devices. Unlike ex-
+isting CDR models, a personal module and a transfer module are
+designed to adapt to the extremely heterogeneous data on the par-
+ticipating devices. Specifically, the personal module extracts private
+user features for each user, while the transfer module is responsible
+for transferring the knowledge between the two domains. Moreover,
+in order to provide personalized recommendations with less storage
+and communication costs while effectively protecting privacy, we
+design a personalized update strategy for each client and a person-
+alized aggregation strategy for the server. In addition, we conduct
+comprehensive experiments on the representative Amazon 5-cores
+datasets for three popular rating prediction tasks to evaluate the ef-
+fectiveness of FedCDR. The results show that FedCDR outperforms
+the state-of-the-art methods in mean absolute error (MAE) and root
+mean squared error (RMSE). For example, in task Movie&Music,
+∗Corresponding authors
+Permission to make digital or hard copies of all or part of this work for personal or
+classroom use is granted without fee provided that copies are not made or distributed
+for profit or commercial advantage and that copies bear this notice and the full citation
+on the first page. Copyrights for components of this work owned by others than ACM
+must be honored. Abstracting with credit is permitted. To copy otherwise, or republish,
+to post on servers or to redistribute to lists, requires prior specific permission and/or a
+fee. Request permissions from permissions@acm.org.
+CIKM ’22, October 17–21, 2022, Atlanta, GA, USA.
+© 2022 Association for Computing Machinery.
+ACM ISBN 978-1-4503-9236-5/22/10. . . $15.00
+https://doi.org/10.1145/3511808.3557320
+FedCDR can effectively improve the performance up to 65.83% and
+55.45% on MAE and RMSE, respectively, when the new users are in
+the movie domain.
+CCS CONCEPTS
+• Information systems → Recommender systems; • Security
+and privacy → Privacy protections; • Computing methodolo-
+gies → Neural networks.
+KEYWORDS
+personalized federated learning, cross-domain recommendation,
+cold-start problem, rating prediction
+ACM Reference Format:
+Wu Meihan, Li Li, Chang Tao, Eric Rigall, Wang Xiaodong, and Xu Chengzhong.
+2022. FedCDR: Federated Cross-Domain Recommendation for Privacy-
+Preserving Rating Prediction. In Proceedings of the 31st ACM International
+Conference on Information and Knowledge Management (CIKM ’22), Octo-
+ber 17–21, 2022, Atlanta, GA, USA. ACM, New York, NY, USA, 10 pages.
+https://doi.org/10.1145/3511808.3557320
+1 INTRODUCTION
+In the era of mobile internet and artificial intelligence, recommenda-
+tion systems (RS) have been used to support different applications
+in our daily life, such as e-commerce [8, 9, 23], social media [10, 13],
+and news [34]. Recommendation systems benefit the end-users by
+intelligently filtering out low-value information and suggesting to
+users the items that effectively fit their needs according to their
+preferences. Collaborative filtering (CF) is the mainstream method
+of recommendation systems for the rating prediction task. The two
+primary algorithms for CF are neighbourhood methods [14, 32, 33]
+which focus on computing the relationships between items or users,
+and latent factor models [15, 16, 30, 31] characterizing both items
+and users from the rating patterns. Recently, due to the powerful
+representation ability, deep learning has revolutionized recommen-
+dation systems dramatically and brought more opportunities to
+improve their performance [11, 12, 35].
+Limitation of Existing Solution. Despite the potential bene-
+fits, collaborative filtering based recommendation systems cannot
+effectively provide satisfactory recommendations for new users in
+practical scenarios, who have no interaction behaviour records, i.e.
+2179
+
+--- PAGE 2 ---
+CIKM ’22, October 17–21, 2022, Atlanta, GA, USA. Wu Meihan et al.
+the so-called cold-start problem [26]. Fortunately, the cross-domain
+recommendation (CDR) [17, 26, 38, 39] can alleviate the cold-start
+problem by bridging the preferences of users from the source do-
+main to the target domain based on the fact that users generally
+have similar preferences across different domains. However, ex-
+isting CDR methods require that the data from all the users in all
+domains be collected on a central server, which can cause serious
+privacy issues. In practical application scenarios, user data from
+different domains are usually held by different companies, such as
+Amazon and eBay, i.e. the data can not be directly collected into
+one single central server. Furthermore, most RS are built upon the
+sensitive data of users. With the concerns about privacy issues, it
+becomes more and more prohibitive to collect user data on a central
+server, which is a fatal problem for current CDR systems.
+Observation and Challenges. Federated learning (FL) [27] is a
+machine learning paradigm to coordinate multiple participants to
+effectively train a shared model while preserving data privacy. Its
+basic idea is to keep the original data in the generated location (e.g.,
+phones, laptops) while only sending the model parameters trained
+in users’ devices to the server. In this way, it can ensure that users’
+interaction data never leaves their devices, and thus reduces the risk
+of leaking private user data. However, directly applying federated
+learning to the existing CDR system for data privacy protection
+cannot offer satisfactory recommendation due to the following rea-
+sons. First of all, unlike the centralized CDR system, the federated
+CDR system has the problem of data heterogeneity. Each client’s
+local data comes from one user, i.e. it contains information about
+a small number of items, representing only a tiny fraction of the
+global data. How to effectively learn features of users and items and
+transfer preferences to solve the cold-start problem is a challenge
+in the case of data heterogeneity. Second, each user has their own
+preferences. The standard formulation of FL is not applicable since
+it considers one shared model for all users. It is necessary to study
+a personalized federated cross-domain recommendation system.
+Moreover, the transmission costs need to be considered since the
+parameters will be uploaded and downloaded between servers and
+clients. Finally, the extent to which FL can be considered a privacy-
+preserving method is debatable since private information can still
+be inferred from the model parameters [29]. The privacy leakage
+caused by gradient leakage in the communication process is a con-
+cern. In conclusion, a personalized federated CDR framework that
+can effectively solve the cold-start problem while considering data
+privacy and heterogeneity is urgently required.
+Our Contribution. In this work, we propose FedCDR, a person-
+alized federated cross-domain framework that intelligently solves
+the cold-start problem while preserving data privacy. To tackle the
+cold-start problem, we devised the transfer module inspired by [26]
+and a loss function to make full use of the potential features of users
+or items for knowledge transfer in the federated cross-domain sce-
+nario. We designed the personal module to provide personalized
+recommendation in the case of highly heterogeneous data distribu-
+tion. This module generates a private user vector, which contains
+user preference and is locally trained and updated by private user-
+specific parameters in each client. Besides, these parameters are not
+uploaded to the server, ensuring that user privacy is not exposed
+due to gradient leakage during transmission, which reduces the
+number of parameters and the transmission costs. To achieve this,
+we propose a personalized update strategy for each client and a
+personalized aggregation strategy for the central server.
+We conduct extensive experiments for three kinds of rating pre-
+diction tasks in three popular datasets selected from the real-world
+public Amazon review dataset. The experimental results demon-
+strate that FedCDR significantly outperforms the centralized-based
+CDR methods directly applied in the standard formulation of FL.
+To our best knowledge, FedCDR is the first work that applies a per-
+sonalized federated learning strategy in the cross-domain recom-
+mendation system to address the cold-start problem under privacy
+protection. The main contributions of this paper are as follows:
+• We introduce FedCDR, a personalized federated framework
+for the cross-domain recommendation that can mitigate the
+cold-start problem while effectively preserving data privacy.
+• We design a personal module that provides personalized
+recommendations for heterogeneous data distribution.
+• We devise the transfer module to transfer preferences across
+the different domains to alleviate the cold-start problem un-
+der privacy protection. In addition, we design a loss function
+for the transfer module to make full use of the potential
+features of users or items.
+• We design a personalized update strategy for the client and a
+personalized aggregation strategy for the server, which can
+provide personalized recommendations with less storage and
+communication costs while effectively protecting privacy.
+• We conduct extensive experiments and analyses on FedCDR
+to verify its effectiveness and practicability. The results show
+that FedCDR achieves the best performance compared with
+the baseline schemes in MAE and RMSE.
+2 BACKGROUND
+2.1 Personalized Federated Learning
+Federated learning (FL) is a new learning paradigm aiming at miti-
+gating privacy risks resulting from collecting the raw training data
+to a centralized location in traditional machine learning (ML). In
+federated learning, multiple clients (e.g. mobile devices) collabo-
+ratively train a model under the orchestration of a central server
+(e.g. service provider) while keeping the training data decentralized
+in each client. The overall training process mainly contains the
+following steps:
+1. Initialization: In this step, the central server samples from
+a set of clients. The central pre-trained ML model (i.e., global
+model) and its parameters are initiated in the server, and
+then sent to selected clients.
+2. Local training: After receiving the initial ML model and pa-
+rameters from the central server, selected clients locally train
+the model on the local data and upload the local parameters
+to central server.
+3. Aggregation and model update: The central server col-
+lects an aggregate of the client updates after the local training.
+Then it updates the global model based on the aggregated
+parameters, and the updated model is broadcasted among
+the clients for the next training round.
+The standard formulation of federated learning considers one
+shared model for all clients. The data distribution across clients
+2180
+
+--- PAGE 3 ---
+FedCDR: Federated Cross-Domain Recommendation for Privacy-Preserving Rating Prediction CIKM ’22, October 17–21, 2022, Atlanta, GA, USA.
+A Domain Server
+ Servers
+Private user data 
+in A domain
+RP Model
+Mobile 
+Device
+Private user data 
+in B domain
+RP Model
+Mobile 
+Device
+Private user data 
+in A domain and 
+B domain
+RP Model
+Mobile 
+Device
+RP Model
+Item Embedding 
+Params
+CDR ModelCDR Model CDR model
+Item Embedding 
+Params
+B Domain Server
+                User
+                Item
+Upload  Item Embedding 
+Params or Transfer Params 
+Download  Item Embedding 
+Params or Transfer Params 
+Transfer 
+Params
+Transfer 
+Params
+CDR Model
+User feature User feature User feature
+Figure 1: An overview of our personalized federated CDR system. It consists of three kinds of clients and two types of servers.
+Each client is responsible for training the model. Then, it stores private user-specific parameters and uploads the parameters of
+the non-personal modules to the servers in different domains. The server is responsible for aggregating the received parameters,
+used for generating global item embedding parameters and global transfer parameters between their respective domains.
+is highly non-IID for many applications in the federated learning
+scenario. This statistical heterogeneity hinders the training of a
+single shared model that can work aptly for all clients. Therefore,
+some recent proposed research [3, 6, 20] study the personalized
+federated learning (PFL) by building personalized models for clients
+within a federated learning setting, in the view of further improving
+the generalization while protecting user privacy more than a global
+shared model.
+2.2 Cross-domain Recommendation
+The concept of domain is fundamental to the research of cross-
+domain recommendation. It can be defined from the following three
+perspectives [40], i.e., content-level relevance, user-level relevance,
+and item-level relevance. This paper focuses on user-level relevance,
+which refers to dual/multiple domain scenarios where users over-
+lap and items are on different levels. The existing cross-domain
+recommendation methods leverage the auxiliary information from
+a source domain to improve the recommendation accuracy in the
+target domain. How to transfer the user’s preference from one do-
+main to another related domain is a vital issue for the cross-domain
+recommendation. One of the transfer strategies aims to transfer
+independent knowledge. This approach first learns an independent
+rating pattern of users from the source domain and then transfers
+it to the target domain [7, 36]. Besides, learning accurate relations
+is another meaningful way to transfer across domains. Most exist-
+ing embedding-based transfer approaches employ traditional ma-
+chine learning models to map or share features across domains, e.g.,
+user/item latent factors, learned by CF-based models [19, 24, 26, 37].
+This paper adopts the method of learning accurate mapping rela-
+tionships to transfer knowledge across different domains.
+3 METHOD
+3.1 Overview
+Before illustrating the specific design of FedCDR, we first clarify
+the relevant definitions of federated cross-domain recommendation
+for the rating prediction (RP) task. Let us denote the user set as
+𝑈 = {𝑢1,𝑢2,...,𝑢𝑀}, the item set as 𝑉 = {𝑣1,𝑣2,...,𝑣𝑁}, and the
+sparse user-item rating matrix as 𝑅 ∈ R𝑀×𝑁 , where 𝑀 and 𝑁
+are the number of users and items respectively. Given the sparse
+rating matrix 𝑅, the rating prediction model aims at estimating a
+dense rating matrix ˆ𝑅 ∈ R𝑀×𝑁 of all the users on all the items. In
+federated cross-domain recommendation, there are two different
+domains, 𝐴 and 𝐵, which contain user sets 𝑈𝐴 and 𝑈𝐵, item set 𝑉𝐴
+and 𝑉𝐵 and rating matrix 𝑅𝐴 and 𝑅𝐵. The situation where users
+appears in different domains while no relationship exists between
+items can happen in real-world scenarios. The overlapping users
+between the two domains are defined as 𝑈𝑂 = 𝑈𝐴 ∩𝑈𝐵.
+Specifically, in a federated cross-domain recommendation sys-
+tem, we have |𝐶| clients in total. Each client 𝑘 has local dataset
+𝐷𝑘. The dataset 𝐷 can be divided into three categories: user data
+from domain A-only 𝐷𝐴 ⊂(𝑈𝐴,𝑉𝐴,𝑅𝐴), user data from domain
+B-only 𝐷𝐵 ⊂(𝑈𝐵,𝑉𝐵,𝑅𝐵), and user data from the overlap of two
+domains 𝐷𝑂 ⊂(𝑈𝐴 ∩𝑈𝐵,𝑉𝐴,𝑉𝐵,𝑅𝐴,𝑅𝐵). The clients are divided
+2181
+
+--- PAGE 4 ---
+CIKM ’22, October 17–21, 2022, Atlanta, GA, USA. Wu Meihan et al.
+into three categories, 𝐶_𝐴, 𝐶_𝐵 and 𝐶_𝑂. Besides, we define two
+servers 𝑆_𝐴 and 𝑆_𝐵 for domain 𝐴 and domain 𝐵.
+Figure 1 shows the architecture and workflow of FedCDR system,
+which follows the client-server architecture. Different from the
+previous federated recommendation systems, it has three kinds of
+clients (𝐶_𝐴, 𝐶_𝐵, and 𝐶_𝑂) and two types of servers (𝑆_𝐴 and
+𝑆_𝐵). In addition, FedCDR mainly includes two models, i.e., the
+RP (Rating Prediction) model for extracting private user vectors
+and item features, and the CDR (Cross Domain Recommendation)
+model designed to transfer preferences (or transfer knowledge)
+and provide recommendations for cold-start users. Both the two
+models are divided into two modules: a personal module and a
+non-personal module (referring to the item embedding layer and
+the transfer module). Besides, we design a personalized update
+strategy for each client and an aggregation strategy for the server.
+We discuss the models and corresponding strategies for both the
+clients and servers in detail in the following sections.
+3.2 RP Model and CDR Model
+The design of both RP model and CDR model relies on the MF
+algorithm. Therefore, we briefly introduce the MF algorithm before
+explaining these models. The first step of the MF algorithm is to
+learn the embedding matrix of users and items in a latent space.
+Let 𝐾 be the dimension of the latent features. We can construct the
+latent embedding matrix of user 𝐸𝑈 ∈ R𝑀×𝐾 and item 𝐸𝑉 ∈ R𝑁×𝐾
+as:
+𝐸𝑈 = 𝑓(𝑈 ;𝜓) (1)
+𝐸𝑉 = 𝑓(𝑉 ; 𝜑) (2)
+where 𝑓 represents the embedding layer, 𝜓 and 𝜑 are the parame-
+ters of the embedding layers of user and item, respectively. Then,
+the MF algorithm calculates the inner products between the user
+embedding matrix 𝐸𝑈 and the item embedding matrix 𝐸𝑉 to obtain
+the prediction rating matrix ˆ𝑅 as follows:
+ˆ𝑅 = 𝐸𝑈 ⊙𝐸𝑉 (3)
+Item Embedding 
+Layer
+Personal Module
+V
+iu
+VE
+iuP
+R
+Rˆ
+Figure 2: The architecture of the RP Model. RP model is a
+neural network based on MF. The RP model consists of two
+modules: a personal module designed to learn personal user
+vectors and an item embedding layer that can map items to
+a feature matrix in latent factor space, and user-item inter-
+actions are modeled as inner products.
+RP model in FedCDR. Figure 2 shows the architecture of the
+RP model. In the federated recommendation scenario, instead of
+extracting the latent features of all users using the embedding layer,
+we design a personal module to fit the personal data in order to
+protect user privacy while offering personalized recommendations.
+The personalized user vectors 𝑃𝑢𝑖 can be retrieved as:
+𝑃𝑢𝑖 = ℎ(𝑢𝑖 ; 𝜃) (4)
+where ℎ denotes the personal module. We leverage a fixed inner
+product to estimate user-item interactions following the Latent
+Factor Model [18]. The prediction rating matrix ˆ𝑅 can be formulated
+as follows:
+ˆ𝑅 = 𝑃𝑢𝑖 ⊙𝐸𝑉 (5)
+CDR Model in FedCDR. The RP model predicts the rating matrix
+ˆ𝑅 by learning from user-item interactions. However, cold-start users
+have no existing user-item interaction data to learn. Fortunately,
+the interaction of the cold-start users in other domains can help
+recommendations in the new domain. Man et al. [26] demonstrate
+that there exists an underlying mapping relationship between the
+latent user matrix of different domains, which can be captured by a
+mapping function. Following this idea, we design a neural network-
+based transfer module to capture the mapping relationship between
+the two domains 𝐴 and 𝐵 in the federated recommendation scenario.
+Figure 3 shows an example of the transfer from domain 𝐴 to domain
+𝐵, where a multi-perception layer 𝐹𝐴→𝐵(·) carries out knowledge
+transfer from 𝐴 to 𝐵. The transformed user vectors 𝑃𝐴→𝐵𝑢𝑖 can be
+calculated as:
+𝑃𝐴→𝐵 𝑢𝑖 = 𝐹𝐴→𝐵(𝑃𝐴 𝑢𝑖 ;𝑊𝐴→𝐵) (6)
+where 𝑊𝐴→𝐵 are the parameters of multi-perception layer. Simi-
+larly, if knowledge is transferred from domain 𝐵 to domain 𝐴, the
+transfer module is formulated as:
+𝑃𝐵→𝐴 𝑢𝑖 = 𝐹𝐵→𝐴(𝑃𝐵 𝑢𝑖 ;𝑊𝐵→𝐴) (7)
+The transfer module is optimized by minimizing the distance be-
+tween the user features across domains using the mapping-based op-
+timization procedure in EMCDR [26], whose loss can be expressed
+as:
+𝐿𝐴→𝐵 = ∑︁
+𝑢𝑖∈𝑈𝑂
+||𝑃𝐴→𝐵 𝑢𝑖 −𝑃𝐵 𝑢𝑖||2 (8)
+𝐿𝐵→𝐴 = ∑︁
+𝑢𝑖∈𝑈𝑂
+||𝑃𝐵→𝐴 𝑢𝑖 −𝑃𝐴 𝑢𝑖||2 (9)
+This optimization method only makes use of user features to
+learn the transferred knowledge. However, the rating task is not
+only related to the users but also closely related to the item for
+each domain. In federated cross-domain recommendation, the item-
+related parameters are not private, and each user can download
+the global item-related parameters of all the domains from the
+corresponding servers. Therefore, the optimization goal can be
+complemented through adding the item information to further
+optimize the performance of the final recommendation result. Thus,
+2182
+
+--- PAGE 5 ---
+FedCDR: Federated Cross-Domain Recommendation for Privacy-Preserving Rating Prediction CIKM ’22, October 17–21, 2022, Atlanta, GA, USA.
+Transfer Module
+Multi-perception 
+Layer
+Embedding 
+Layer
+Personal 
+Module
+Embedding 
+Layer
+Personal 
+Module
+AV
+A
+iu
+B
+iu
+BV
+A
+VE
+A
+ui P
+B
+VE
+B
+ui P
+A
+ui P
+B
+ui P
+BA
+ui P →
+BR
+BRˆ
+Figure 3: An example of our CDR model from domain A to
+domain B. The structure of the item embedding layer and
+the personal module is the same as that of the RP model, and
+its initialization parameters are obtained by pre-training the
+RP module in the specified domain. The transfer module is
+responsible for transferring preferences (or knowledge).
+the corresponding loss function can be designed as follows:
+𝐿𝐴→𝐵 =(1 −𝛼) 1
+|𝑅𝐵 𝑈𝑂|
+∑︁
+𝑟𝑖𝑗∈𝑅𝐵 𝑈𝑂
+(𝑟𝑖𝑗 −𝑃𝐴→𝐵 𝑢𝑖 𝐸𝐵 𝑣𝑗)2+
+𝛼
+∑︁
+𝑢𝑖∈𝑈𝑂
+||𝑃𝐴→𝐵 𝑢𝑖 −𝑃𝐵 𝑢𝑖||2 (10)
+𝐿𝐵→𝐴 =(1 −𝛼) 1
+|𝑅𝐴 𝑈𝑂|
+∑︁
+𝑟𝑖𝑗∈𝑅𝐴 𝑈𝑂
+(𝑟𝑖𝑗 −𝑃𝐵→𝐴 𝑢𝑖 𝐸𝐴 𝑣𝑗)2+
+𝛼
+∑︁
+𝑢𝑖∈𝑈𝑂
+||𝑃𝐵→𝐴 𝑢𝑖 −𝑃𝐴 𝑢𝑖||2 (11)
+where 𝑅𝐴 𝑈𝑂 = {𝑟𝑖𝑗|𝑢𝑖 ∈ 𝑈𝑂,𝑣𝑗 ∈ 𝑉𝐴} and 𝑅𝐵 𝑈𝑂 = {𝑟𝑖𝑗|𝑢𝑖 ∈
+𝑈𝑂,𝑣𝑗 ∈𝑉𝐵} denote the interactions of overlapping users in do-
+mains 𝐴 and 𝐵, while 𝑟𝑖𝑗 is the rating of user 𝑢𝑖 on item 𝑣𝑗 .
+Training and Prediction. The training and prediction process of
+the RP model and the CDR model can be divided into the following
+three steps: 1) pre-training, 2) transfer and 3) recommendation.
+Algorithm 1 represents the corresponding algorithm in detail.
+Stage 1: Pre-training. In the first step, we use the RP model to
+learn the user vectors and item embedding matrix for domains 𝐴
+and 𝐵. Its loss function is formulated as:
+𝐿𝑃 = 1 |𝑅| ∑︁ 𝑟𝑖𝑗∈𝑅 (𝑟𝑖𝑗 −𝑃𝑢𝑖𝐸𝑉𝑗)2 (12)
+where |𝑅| denotes the number of ratings. Through this equation,
+we can get the pre-trained 𝑃𝐴𝑢𝑖 , 𝐸𝐴 𝑉 , 𝑃𝐵𝑢𝑖 and 𝐸𝐵 𝑉 .
+Stage 2: Knowledge Transfer. In the second step, we extract the
+user’s transferable features using the transfer module, which can
+Algorithm 1: Training Models.
+Input: 𝑅𝐴, 𝑅𝐵, 𝑅𝑂
+Pre-training Stage:
+1. Learn 𝑃𝐴𝑢𝑖 , 𝐸𝐴 𝑉 from 𝑅𝐴 in RP Model
+2. Learn 𝑃𝐵𝑢𝑖 , 𝐸𝐵 𝑉 from 𝑅𝐵 in RP Model
+Transfer Stage:
+3. Learn then mapping function 𝐹𝐴→𝐵(·) / 𝐹𝐵→𝐴(·) by 𝑅𝑂
+in CDR Model
+Recommendation Stage:
+4. Get transformed user vectors 𝑃𝐴→𝐵 𝑈 / 𝑃𝐵→𝐴 𝑈 of cold-start
+users
+5. Make recommendation for cold-start users
+learn transferable knowledge between two domains. Given 𝑃𝐴𝑢𝑖 , 𝐸𝐴 𝑉 ,
+𝑃𝐵𝑢𝑖 and 𝐸𝐵 𝑉 , the transfer module is optimized with Equations 10, 11.
+Stage 3: Recommendation. The transformed user vectors 𝑃𝐴→𝐵𝑢𝑖
+and 𝑃𝐵→𝐴𝑢𝑖 are then exploited to initialize the new user features
+in domain 𝐵 and 𝐴, respectively. The recommendation for a given
+new user 𝑢𝑖 in domain 𝐴 is:
+ˆ𝑅𝐴 = 𝑃𝐵→𝐴 𝑢𝑖 ⊙𝐸𝐴 𝑉 (13)
+Similarly, in domain 𝐵:
+ˆ𝑅𝐵 = 𝑃𝐴→𝐵 𝑢𝑖 ⊙𝐸𝐵 𝑉 (14)
+3.3 Personalized Update Strategy
+As mentioned above, different from the standard federal learning
+paradigm, there are two models for the cross-domain recommenda-
+tion, and the training process is divided into three stages. In addition,
+the client in the recommendation system tends to be heterogeneous
+Algorithm 2: Model Training in the Client.
+Input: the client 𝑘 has local dataset 𝐷𝑘; the parameters 𝜃𝑡 ,
+𝜑𝑡 , (𝑊𝐴→𝐵)𝑡,(𝑊𝐵→𝐴)𝑡
+1 PR_Training(𝑘, 𝜃𝑡 , 𝜑𝑡 ): // Run on client 𝑘
+2 ß ← (split 𝐷𝑘 into batches)
+3 for each local epoch 𝑖 with 𝑖 = 1, 2,... do
+4 for batch 𝑏 ∈ ß do
+5 𝜃𝑡+1 ←𝜃𝑡 −𝜂▽𝜃 ℎ(𝜃𝑡)
+6 𝜑𝑡+1 ←𝜑𝑡 −𝜂▽𝜑 𝑓(𝜑𝑡)
+7 end
+8 end
+9 CDR_Training(𝑘, (𝑊𝐴→𝐵)𝑡,(𝑊𝐵→𝐴)𝑡 ): // Run on client 𝑘
+10 ß ← (split 𝐷𝑘 into batches)
+11 for each local epoch 𝑖 with 𝑖 = 1, 2,... do
+12 for batch 𝑏 ∈ ß do
+13 (𝑊𝐴→𝐵)𝑡+1 ←
+(𝑊𝐴→𝐵)𝑡 −𝜂▽𝑊𝐴→𝐵 𝐹𝐴→𝐵((𝑊𝐴→𝐵)𝑡)
+14 (𝑊𝐵→𝐴)𝑡+1 ←
+(𝑊𝐵→𝐴)𝑡 −𝜂▽𝑊𝐵→𝐴 𝐹𝐵→𝐴((𝑊𝐵→𝐴)𝑡)
+15 end
+16 end
+2183
+
+--- PAGE 6 ---
+CIKM ’22, October 17–21, 2022, Atlanta, GA, USA. Wu Meihan et al.
+since the local data highly depend on the preference of different
+users. To deal with this problem, we designed a personal module in
+models. Furthermore, the personalized update strategy is designed
+for models in each client to provide personalized recommendation
+with less storage and communication cost.
+The client is mainly responsible for three phases: (1) train the RP
+model and the CDR model with local user data, (2) store private user-
+specific parameters of the personal module, and (3) upload the local
+parameters of the non-personal modules (including item embedding
+layer and transfer module) and update these two models using
+private user-specific parameters and global parameters received
+from the server.
+In the first phase, each client conducts initialization indepen-
+dently. Then, it trains the RP model to obtain personal user fea-
+tures and the global item features and the CDR model that can
+transfer knowledge across different domains. Both of them include
+non-personal modules and personal modules for further privacy
+protection. Algorithm 2 shows the workflow in detail.
+In the second phase, the private user-specific parameters of the
+personal module are handled with the consideration of privacy
+protection. The private user-specific parameters are highly relate
+Algorithm 3: Personalized Update Algorithm in the Client.
+Input: there are three kinds of clients 𝐶_𝐴, 𝐶_𝐵, 𝐶_𝑂; the
+client 𝑘 has local dataset 𝐷𝑘; each client’s
+parameters of local module is initialized as (𝜃𝐴)0,
+(𝜑𝐴)0 , (𝜃𝐵)0, (𝜑𝐵)0, (𝑊𝐴→𝐵)0,(𝑊𝐵→𝐴)0
+1 Client_Executes:
+2 for each round 𝑡 = 0, 1, 2,... do
+3 𝐶𝐴 ← (sample a random set of client 𝐶_𝐴)
+4 for each client 𝑘 ∈𝐶𝐴 in parallel do
+5 (𝜃𝐴)𝑡+1 𝑘 ,(𝜑𝐴)𝑡+1 𝑘 ← PR_Training(𝑘,(𝜃𝐴)𝑡 𝑘,(𝜑𝐴)𝑡 𝑘)
+6 Upload (𝜑𝐴)𝑡+1 𝑘 to the server
+7 end
+8 end
+9 for each round 𝑡 = 0, 1, 2,... do
+10 𝐶𝐵 ← (sample a random set of client 𝐶_𝐵)
+11 for each client 𝑘 ∈𝐶𝐵 in parallel do
+12 (𝜃𝐵)𝑡+1 𝑘 ,(𝜑𝐵)𝑡+1 𝑘 ← PR_Training(𝑘,(𝜃𝐵)𝑡 𝑘,(𝜑𝐵)𝑡 𝑘)
+13 Upload (𝜑𝐵)𝑡+1 𝑘 to the server
+14 end
+15 end
+16 for each round 𝑡 = 0, 1, 2,... do
+17 𝐶𝑂 ← (sample a random set of client 𝐶_𝑂)
+18 for each client 𝑘 ∈𝐶𝑂 in parallel do
+19 (𝜃𝐴)𝑡+1 𝑘 ,(𝜑𝐴)𝑡+1 𝑘 ← PR_Training(𝑘,(𝜃𝐴)𝑡 𝑘,(𝜑𝐴)𝑡 𝑘)
+20 (𝜃𝐵)𝑡+1 𝑘 ,(𝜑𝐵)𝑡+1 𝑘 ← PR_Training(𝑘,(𝜃𝐵)𝑡 𝑘,(𝜑𝐵)𝑡 𝑘)
+21 (𝑊𝐴→𝐵)𝑡+1 𝑘 ,(𝑊𝐵→𝐴)𝑡+1 𝑘 ←
+CDR_Training(𝑘,(𝑊𝐴→𝐵)𝑡 𝑘,(𝑊𝐵→𝐴)𝑡 𝑘)
+22 Upload (𝜑𝐴)𝑡+1 𝑘 , (𝜑𝐵)𝑡+1 𝑘 , (𝑊𝐴→𝐵)𝑡+1 𝑘 ,(𝑊𝐵→𝐴)𝑡+1 𝑘
+to the server
+23 end
+24 end
+to user features. Thus, they are only stored and updated in the
+client. These parameters are not uploaded to the server in order to
+ensure that user privacy will not be exposed due to the leakage of
+the gradient during the communication process. Furthermore, this
+strategy can reduce the number of parameters to be transmitted
+and thus save the transmission cost and improve communication
+efficiency at the same time.
+In the third phase, the client uploads the parameters of the non-
+personal modules, including the item embedding parameters and
+transfer module parameters, to the server and receives the aggre-
+gated global parameters from it. Then, the client updates the local
+model with the global parameters to provide appropriate models
+for the recommendation system that uses data from both domains.
+Algorithm 3 shows the detail of the personalized updating strategy.
+3.4 Personalized Aggregation Strategy
+The main task of the server is to aggregate the local parameters to
+update the global parameters. Different from the previous federated
+recommendation systems, FedCDR has two servers to make recom-
+mendation for users in two different domains. Since the user infor-
+mation is sensitive, transmitting parameters related to end users
+leads to serious privacy leak. Therefore, the server only receives pa-
+rameters of non-personal models (including item embedding layer
+and transfer module) in FedCDR. The server does a weighted aver-
+age to aggregate the received parameters of non-personal models,
+and then the aggregated global parameters of non-personal models
+are send back to the client. Algorithm 4 represents the detail of
+personalized aggregation.
+Algorithm 4: The Aggregation Algorithm in the Servers.
+Input: there are two kinds of servers 𝑆_𝐴, 𝑆_𝐵
+1 AServer_Executes:
+2 (𝜑𝐴)𝑡+1 𝑘 ,(𝑊𝐴→𝐵)𝑡+1 𝑘 ← Client_Executes
+3 for each round 𝑡 = 0, 1, 2,... do
+4 (𝜑𝐴)𝑡+1 ← ˝𝐾 𝑘=1 𝑛𝑘 𝑛 (𝜑𝐴)𝑡+1 𝑘
+5 end
+6 for each round 𝑡 = 0, 1, 2,... do
+7 (𝑊𝐴→𝐵)𝑡+1 ← ˝𝐾 𝑘=1 𝑛𝑘 𝑛 (𝑊𝐴→𝐵)𝑡+1 𝑘
+8 end
+9 BServer_Executes:
+10 (𝜑𝐵)𝑡+1 𝑘 ,(𝑊𝐵→𝐴)𝑡+1 𝑘 ← Client_Executes
+11 for each round 𝑡 = 0, 1, 2,... do
+12 (𝜑𝐵)𝑡+1 ← ˝𝐾 𝑘=1 𝑛𝑘 𝑛 (𝜑𝐵)𝑡+1 𝑘
+13 end
+14 for each round 𝑡 = 0, 1, 2,... do
+15 (𝑊𝐵→𝐴)𝑡+1 ← ˝𝐾 𝑘=1 𝑛𝑘 𝑛 (𝑊𝐵→𝐴)𝑡+1 𝑘
+16 end
+Specifically, user privacy (such as the user’s preference) is in-
+cluded in the private user vector generated by the personal module,
+while the corresponding non-personal module generates the ma-
+trix containing item characteristics or the transformed features.
+Therefore, the user’s privacy is not revealed when uploading the
+non-personal parameters. Alternatively, the platform or the item
+2184
+
+--- PAGE 7 ---
+FedCDR: Federated Cross-Domain Recommendation for Privacy-Preserving Rating Prediction CIKM ’22, October 17–21, 2022, Atlanta, GA, USA.
+owner probably wants to protect the item information too. In that
+case, the security of transmittable parameters (including the item
+embedding parameters and transfer parameters) can be strength-
+ened through secure multi-party computation (MPC), homomor-
+phic encryption [2] and secure aggregation algorithm [4].
+4 EVALUATION
+4.1 Experimental Setup
+4.1.1 Datasets. We conduct experiments on the real-world pub-
+lic Amazon review dataset. Specifically, we select three popular
+datasets from the Amazon 5-cores datasets: Movies_and_TV (Movie),
+CDs_and_Vinyl (Music), and Books (Book). We define three kinds of
+CDR tasks as follows: Movie&Music (Mo&Mu), Book&Movie (B&Mo),
+and Book& Music (B&Mu). Moreover, we randomly select users
+with more than 32 records to ensure enough data for training in
+the federated scenarios. We set the number of overlapping users for
+each task as 800 and the number of users in each domain as 2000
+and 4000, respectively, forming two experimental datasets, U2000
+and U4000. Table 1 lists the description in detail. For each task, we
+randomly divide the overlapping users into a training set (80%) and
+a test set (20%).
+Table 1: Statistics of two experimental datasets. In the two
+experimental datasets, the number of overlapping users is
+800 for every task. The number of all users in U2000 and
+U4000 are 2000 and 4000, respectively.
+Datasets Task Item Rating A B A B
+U2000
+Mo&Mu 36,371 48,247 176,183 153,472
+B&Mo 105,844 34,286 196,754 160,310
+B&Mu 110,078 48,432 200,488 135,668
+U4000
+Mo&Mu 40,794 55,017 258,833 226,166
+B&Mo 136,487 39,800 282,457 235,473
+B&Mu 140,286 55,777 282,087 237,949
+4.1.2 Baselines. Since none of the existing CDR methods for the
+cold-start problem pays attention to the federated scenario, we
+select several representative CDR methods among them and de-
+ploy them in a federated scenario. We compare FedCDR with the
+following CDR baseline methods for validating its merits:
+• TGT: This method that denotes the recommendation model
+trained only using target domain data does not perform
+cross-domain recommendations.
+• CMF[12]: This method processes MF to combine the data
+across two domains and realizes knowledge transfer through
+a shared intermediate variable 𝑉 .
+• EMCDR[26]: This method aims explicitly at alleviating the
+cold-start problem in cross-domain scenarios. EMCDR di-
+rectly utilizes a mapping function to model the mapping
+relationship from the source domain to the target domain.
+In the experiments, we implement four variants of the FedCDR
+framework by adopting linear function or nonlinear function in
+a personal module under mapping-oriented optimization or our
+proposed optimization function.
+• FedCDR_EM: user embedding layer with our proposed opti-
+mization function.
+• FedCDR_LIN: linear function in personal module with our
+proposed optimization function.
+• FedCDR_MO: nonlinear function in personal module with
+mapping-oriented optimization.
+• FedCDR: nonlinear function in personal module with our
+proposed optimization function.
+4.1.3 Evaluation Metrics. We evaluate the performance of rating
+prediction methods in terms of Mean Absolute Error(MAE) and
+Root Mean Squared Error(RMSE). MAE and RMSE evaluate the
+similarity between prediction and ground truth for the RP task,
+which are widely applied in recommendation systems. Let 𝑟𝑖𝑗 and
+ˆ𝑟𝑖𝑗 denote the true rating and its prediction for user 𝑢𝑖 on item 𝑣𝑗 ,
+given the test set 𝐷𝑡𝑒𝑠𝑡 of size |𝐷𝑡𝑒𝑠𝑡|. The MAE is calculated as:
+𝑀𝐴𝐸 = 1 |𝐷𝑡𝑒𝑠𝑡| ∑︁ 𝑟𝑖𝑗∈𝐷𝑡𝑒𝑠𝑡 |𝑟𝑖𝑗 − ˆ𝑟𝑖𝑗| (15)
+The RMSE is defined as:
+𝑅𝑀𝑆𝐸 =
+vt 1
+|𝐷𝑡𝑒𝑠𝑡|
+∑︁
+𝑟𝑖𝑗∈𝐷𝑡𝑒𝑠𝑡
+(𝑟𝑖𝑗 − ˆ𝑟𝑖𝑗)2 (16)
+4.2 Overall Comparison with Prior Art
+In this experiment, we evaluate the effectiveness of FedCDR by
+comparing it with the baseline schemes. Specifically, we conduct
+the following two sets of experiments. In the first set of experiments,
+we make a comparison with the baselines in the federated learning
+setting, including TGT, CMF and EMCDR directly combined with
+FedAverging [27]. In the second set of experiments, we compare
+CMF and EMCDR with centralized training. It is worth noting that
+the second set of experiments is just for comparison purposes as
+the centralized training can cause serious privacy issues.
+Table 2 shows the performance comparison of FedCDR with
+other baselines on U2000. We can find that FedCDR achieves the
+best performance, which effectively improves the performance com-
+pared with the baseline schemes. For example, in task Mo&Mu, Fed-
+CDR can effectively improve the performance up to 65.83% on MAE
+and 55.45% on RMSE when the new users are in the movie domain.
+This is due to the following reasons. TGT is a single-domain model
+that cannot use data from other domains. It cannot provide satisfy-
+ing recommendations for cold-start users. Thus, it is necessary to
+utilize auxiliary data from other domains through the CDR model
+to help improve recommendation performance in the federated
+scenario. CMF uses auxiliary data through combining data from
+different domains into a single domain, and EMCDR bridges the
+two domains by learning the mapping relationships between differ-
+ent domains. However, the processing of data by CMF limits the
+recommendation performance for the amount of data in different
+domains. For example, the amount of data in the movie domain is
+the least compared to the music domain and the book domain, so
+CMF performs poorly when the new user is in the movie domain.
+EMCDR is not subject to this restriction since it learns the mapping
+relationship between different domains through overlapping users.
+It can be found that the EMCDR method outperforms the CMF
+method for all tasks in the centralized scenario. This illustrates that
+learning the mapping relationship across domains can effectively
+solve the cold-start problem. Therefore, in FedCDR, we perform
+2185
+
+--- PAGE 8 ---
+CIKM ’22, October 17–21, 2022, Atlanta, GA, USA. Wu Meihan et al.
+Table 2: Comparison results of FedCDR and baseline for three cross-domain tasks on U2000. The best results are in boldface
+both in centralized scenario and federated scenario. Improve1 denotes the relative improvement over the best baseline ( marked
+with ∗) in federated scenario. Improve2 denotes the relative improvement over the TGT in federated scenario.
+Task New Domain Metric Centralized Federated CMF EMCDR TGT CMF EMCDR FedCDR Improve1 Improve2
+Mo&Mu
+Music MAE 3.4575 1.6712 4.6042 4.3162∗ 4.3358 1.9802 54.12% 56.99% RMSE 4.6258 2.2600 5.3023 4.4226∗ 4.4412 2.5987 41.24% 50.99%
+Movie MAE 1.9043 1.2518 4.1215 4.0810 4.0245∗ 1.3753 65.83% 66.63% RMSE 2.5491 1.7713 4.8253 4.2207 4.1777∗ 1.8613 55.45% 61.43%
+B&Mo
+Movie MAE 3.1879 1.2687 4.1908 4.0835 4.0442∗ 1.4354 64.51% 65.75% RMSE 4.5513 1.7687 4.8259 4.2124 4.1793∗ 1.9096 54.31% 60.43%
+Book MAE 2.7991 2.4562 4.4629 4.1704 4.0855∗ 3.0146 26.21% 32.45% RMSE 3.1290 2.9843 5.2592 4.2848 4.2136∗ 3.6384 13.65% 30.82%
+B&Mu
+Music MAE 3.9347 1.5359 4.4389 4.3545∗ 4.36727 1.9409 55.43% 56.28% RMSE 5.5582 2.1486 5.1861 4.4397∗ 4.4521 2.5915 41.63% 50.03%
+Book MAE 2.7442 2.2022 4.5695 4.1038∗ 4.1202 2.8286 31.07% 38.10% RMSE 3.3013 2.7857 4.0960∗ 4.2297 4.2416 3.4780 15.09% 15.09%
+knowledge transfer by learning the mapping relationship between
+two domains. Then, we implement CMF and EMCDR in the feder-
+ated scenario. However, the performance of CMF and EMCDR is
+not satisfactory in the federated scenario. Especially for EMCDR,
+the performance is totally different in centralized scenarios and
+federated scenarios. EMCDR realizes knowledge transfer across
+domains by learning the mapping relationship of the features of
+the overlapping user. Therefore, it is likely that the learned user
+features are not accurate, resulting in poor performance in the case
+of heterogeneous data. To this end, we design a personal model
+for learning private user vectors to adapt to federated scenarios
+with heterogeneous data so that CDR models can effectively utilize
+auxiliary data from other domains to improve recommendation
+performance for cold-start users. Compared with TGT and other
+methods, our proposed FedCDR has a significant improvement in
+the federated cold-start scenario, which indicates that FedCDR is
+an effective federated cross-domain recommendation.
+Besides, our proposed personal module and personalized update
+strategy can save storage and reduce transmission overhead, and
+this advantage will improve as the number of participating users
+increases. The number of parameters in the user embedding layer
+is the product of the number of users and the dimension of user
+features 𝐾. In contrast, the number of parameters in the personal
+module is the dimension of user features. For example, when the
+total number of users is 2000 (in U2000), the number of parameters
+in the embedding layer is 2000 ∗𝐾 while only 𝐾 parameters are in
+the personal module. In standard federated learning, the parameters
+of the user embedding layer need to be uploaded to the server. In
+FedCDR, the parameters of personal modules are only stored in the
+client and not uploaded to the server. In this way, it is possible to
+ensure that reduce transmission overhead while preserving privacy.
+4.3 Impact of Different Numbers of Clients
+In this section, we investigate the impact of the amount of partici-
+pating clients on the performance of FedCDR. In specific, we tested
+FedCDR on datasets U2000 and U4000 (with the different numbers
+of users, see Table 1 for details). Table 3 indicates the evaluation
+result. The experimental results show that the recommendation
+performance of FedCDR for cold-start users can be improved with
+the increase in the number of users(clients) in a single domain while
+the number of overlapping users remains the same. For example,
+the performance of FedCDR on U4000 is improved up to 31.06% and
+26.94% in MAE and RMSE compared to that on U2000, respectively,
+when the new users are in the music domain for the task B&Mu.
+This illustrates that the performance is not only affected by the
+number of overlapping users, although knowledge transfer across
+domains is conducted with the help of overlapping users. Richer
+user features and item features also facilitate knowledge transfer.
+In fact, adding user data in a single domain is more accessible
+than adding data of overlapping users from different domains. In
+addition, except for the book domain, the performance of FedCDR
+for cold-start users on U4000 is even better than the performance of
+centralized training on U2000. Therefore, the upper limit of FedCDR
+performance is not the performance of centralized learning but is
+determined by the number of participating users.
+Figure 4 shows the recommended performance of FedCDR in
+different communication rounds. This experiment is conducted
+Table 3: Rating prediction results for the cold-start user of
+FedCDR on U2000 and U4000 for three tasks. The best results
+are in boldface. Improve denotes the relative improvement.
+T
+ask Ne
+w domain Metric U2000
+U4000 Improve
+Mo&Mu
+Music MAE 1.9802 1.4530 26.62% RMSE 2.5987 2.0398 21.51%
+Mo
+vie MAE 1.3753 1.1652 15.28% RMSE 1.8613 1.6099 13.51%
+B&Mo
+Mo
+vie MAE 1.4354 1.2387 13.70% RMSE 1.9096 1.6187 15.23%
+Bo
+ok MAE 3.0146 2.8275 6.21% RMSE 3.6384 3.4986 3.84%
+B&Mu
+Music MAE 1.9409 1.3380 31.06% RMSE 2.5915 1.8933 26.94%
+Bo
+ok MAE 2.8286 2.4327 13.99% RMSE 3.4780 3.1261 10.12%
+2186
+
+--- PAGE 9 ---
+FedCDR: Federated Cross-Domain Recommendation for Privacy-Preserving Rating Prediction CIKM ’22, October 17–21, 2022, Atlanta, GA, USA.
+Table 4: Rating prediction results of FedCDR_EM, FedCDR_LIN, FedCDR_OM and FedCDR on the two datasets for three tasks.
+The best results are in boldface.
+Metho
+d Dataset
+Mo&Mu B&Mo B&Mu
+Music Mo
+vie Mo
+vie Bo
+ok Music Bo
+ok
+MAE
+RMSE MAE
+RMSE MAE
+RMSE MAE
+RMSE MAE
+RMSE MAE
+RMSE
+Fe
+dCDR_EM
+U2000
+3.3753
+3.8391 2.0932 2.6090 2.3139
+2.8417 3.7563 4.0677 3.5769
+3.9707 3.7904 4.0842
+FedCDR_LIN 2.8477
+3.5045 1.9102 2.3957 2.0252
+2.4741 3.4990 4.0284 2.9085
+3.3919 3.3042 3.8719
+FedCDR_MO 2.2807
+2.7204 1.4143 1.8562 1.5739
+1.9788 3.3277 3.6696 2.4232
+2.8209 3.1339 3.5177
+FedCDR 1.9802
+2.5987 1.3753 1.8613 1.4354
+1.9096 3.0146 3.6385 1.9409
+2.5915 2.8286 3.4780
+Fe
+dCDR_EM
+U4000
+3.8481
+4.1529 2.1884 2.7103 2.3626
+2.8907 4.0125 4.2143 3.3869
+3.8279 3.8435 4.1235
+FedCDR_LIN 2.5923
+3.2813 1.7023 2.1990 1.8484
+2.2544 3.4035 3.9311 2.5652
+3.1272 3.2095 3.7423
+FedCDR_MO 1.5574
+2.0710 1.1735 1.6012 1.2841
+1.6417 3.0598 3.4862 1.4362
+1.9245 2.6835 3.1978
+FedCDR 1.4530
+2.0398 1.1652 1.6099 1.2387
+1.6187 2.8275 3.4896 1.3380
+1.8933 2.4327 3.1261
+on U2000 and U4000 for task Mo&Mu. In the case of a few com-
+munication rounds, increasing the total number of participating
+clients (total number of participating users) brings no benefit. After
+training with more communication rounds, the recommendation
+performance can be improved and show a more prominent perfor-
+mance gap. As a matter of future work, we will further enhance
+FedCDR to achieve high recommendation performance with fewer
+communication rounds.
+100 300 500 700 900 110013001500
+Communication Rounds
+1.5
+2.0
+2.5
+3.0
+3.5
+4.0MAE
+U2000-Music
+U4000-Music
+U2000-Movie
+U4000-Movie
+(a) MAE
+100 300 500 700 900 110013001500
+Communication Rounds
+2.0
+2.5
+3.0
+3.5
+4.0RMSE
+U2000-Music
+U4000-Music
+U2000-Movie
+U4000-Movie (b) RMSE
+Figure 4: The results of FedCDR in different communication
+rounds. They are conducted on U2000 and U4000 for task
+Mo&Mu.
+4.4 Ablation Study
+In this section, we evaluate the effectiveness of the personal mod-
+ule and transfer module in FedCDR. First, we compare FedCDR,
+FedCDR_EM in which user features are generated by embedding
+layer instead of personal modules, and FedCDR_LIN in which the
+personal modules are linear functions. Table 4 indicates the evalua-
+tion result. It shows that FedCDR far outperforms FedCDR_EM for
+all tasks in both U2000 and U4000. Specifically, FedCDR relatively
+improves the model performance up to 41.13% and 62.24% on MAE
+metrics (32.31% and 50.88% on RMSE metrics) under U2000 and
+U4000 settings, respectively, when the new users are in the music
+domain for the task Mo&Mu. It represents that the personal module
+is more suitable for federated recommendation scenarios with ex-
+tremely heterogeneous data. In addition, by comparing FedCDR and
+FedCDR_LIN, we can find that nonlinear expression is more suit-
+able for fitting user features than linear expression. Furthermore,
+we compare FedCDR with FedCDR_MO, which is optimized by min-
+imizing the distance of user features between two domains using
+mapping-based optimization. From Table 4, we can see that FedCDR
+consistently outperforms FedCDR_MO in all tasks on U2000 and
+outperforms FedCDR_MO in most tasks on U4000. This proves that
+our designed loss function in the transfer module conducts effective
+feature transfer in federated cross-domain scenarios.
+5 RELATED WORK
+Recommendation systems require more user behaviour records
+and private user information to provide users with more accurate
+recommendations (in accordance with behavioural patterns). In
+this context, the use of privacy-preserving recommendations has
+become increasingly important. In this direction, federated learn-
+ing (FL) can offer a secure multi-client collaboration and is highly
+viable. Several studies have introduced federated learning [27] into
+the recommendation systems, which provides a way to realize
+privacy-preserving recommendation systems. In 2019, Ammad-Ud-
+Din et al. [1] formulated federated collaborative filtering methods
+for implicit data. Lin et al. proposed FedRec [21], a federated recom-
+mendation system framework for explicit data. By optimizing the
+selection of clients and the aggregation of parameters, Muhammad
+et al. proposed FedFast [28]. Lin et al. [22] introduced a federated
+matrix factorization framework, aiming to achieve accurate recom-
+mendations under limitations of memory storage, RAM, energy, and
+communication bandwidth in a mobile environment. At present, the
+research on federated recommendation systems focuses on improv-
+ing the recommendation accuracy and speed in a single domain,
+and there are a few research [5, 25] tackling cold-start problem.
+6 CONCLUSION AND DISCUSSION
+In this work, we propose FedCDR, a well designed cross-domain
+recommendation framework, which can mitigate the impact of
+cold-start while effectively preserving data privacy on the rating
+prediction task. Specifically, in the federated recommendation sce-
+nario with extremely heterogeneous data distribution, we study
+how to use cross-domain methods to alleviate the cold-start prob-
+lem. Next, we discuss some limitations of FedCDR and future work.
+The RP and CDR models employ the simplest recommendation
+model based on MF as the primary network. Therefore, FedCDR is
+limited by the recommendation performance obtainable from this.
+For example, the FedCDR performs poorly when the new domain
+is in the book domain. In future work, we consider utilizing other
+better-performing recommendation models based on deep learning
+or adding other auxiliary information such as reviews to help the
+model better features of user and item.
+2187
+
+--- PAGE 10 ---
+CIKM ’22, October 17–21, 2022, Atlanta, GA, USA. Wu Meihan et al.
+REFERENCES
+[1] Muhammad Ammad-Ud-Din, Elena Ivannikova, Suleiman A Khan, Were Oyomno,
+Qiang Fu, Kuan Eeik Tan, and Adrian Flanagan. 2019. Federated collaborative
+filtering for privacy-preserving personalized recommendation system. arXiv
+preprint arXiv:1901.09888 (2019).
+[2] Yoshinori Aono, Takuya Hayashi, Lihua Wang, Shiho Moriai, et al. 2017. Privacy-
+preserving deep learning via additively homomorphic encryption. IEEE Transac-
+tions on Information Forensics and Security 13, 5 (2017), 1333–1345.
+[3] Manoj Ghuhan Arivazhagan, Vinay Aggarwal, Aaditya Kumar Singh, and Sunav
+Choudhary. 2019. Federated learning with personalization layers. arXiv preprint
+arXiv:1912.00818 (2019).
+[4] Keith Bonawitz, Vladimir Ivanov, Ben Kreuter, Antonio Marcedone, H Brendan
+McMahan, Sarvar Patel, Daniel Ramage, Aaron Segal, and Karn Seth. 2017. Prac-
+tical secure aggregation for privacy-preserving machine learning. In proceedings
+of the 2017 ACM SIGSAC Conference on Computer and Communications Security.
+1175–1191.
+[5] Chaochao Chen, Huiwen Wu, Jiajie Su, Lingjuan Lyu, Xiaolin Zheng, and Li
+Wang. 2022. Differential Private Knowledge Transfer for Privacy-Preserving
+Cross-Domain Recommendation. In Proceedings of the ACM Web Conference 2022.
+1455–1465.
+[6] Liam Collins, Hamed Hassani, Aryan Mokhtari, and Sanjay Shakkottai. 2021.
+Exploiting shared representations for personalized federated learning. In Inter-
+national Conference on Machine Learning. PMLR, 2089–2099.
+[7] Sheng Gao, Hao Luo, Da Chen, Shantao Li, Patrick Gallinari, and Jun Guo. 2013.
+Cross-domain recommendation via cluster-level latent factor model. In Joint
+European conference on machine learning and knowledge discovery in databases.
+Springer, 161–176.
+[8] Yulong Gu, Zhuoye Ding, Shuaiqiang Wang, and Dawei Yin. 2020. Hierarchical
+user profiling for e-commerce recommender systems. In Proceedings of the 13th
+International Conference on Web Search and Data Mining. 223–231.
+[9] Yulong Gu, Zhuoye Ding, Shuaiqiang Wang, Lixin Zou, Yiding Liu, and Dawei Yin.
+2020. Deep multifaceted transformers for multi-objective ranking in large-scale
+e-commerce recommender systems. In Proceedings of the 29th ACM International
+Conference on Information & Knowledge Management. 2493–2500.
+[10] Yulong Gu, Jiaxing Song, Weidong Liu, and Lixin Zou. 2016. HLGPS: a home
+location global positioning system in location-based social networks. In 2016
+IEEE 16th International Conference on Data Mining (ICDM). IEEE, 901–906.
+[11] Huifeng Guo, Ruiming Tang, Yunming Ye, Zhenguo Li, and Xiuqiang He. 2017.
+DeepFM: a factorization-machine based neural network for CTR prediction. arXiv
+preprint arXiv:1703.04247 (2017).
+[12] Xiangnan He, Lizi Liao, Hanwang Zhang, Liqiang Nie, Xia Hu, and Tat-Seng
+Chua. 2017. Neural collaborative filtering. In Proceedings of the 26th international
+conference on world wide web. 173–182.
+[13] Xinran He, Junfeng Pan, Ou Jin, Tianbing Xu, Bo Liu, Tao Xu, Yanxin Shi, Antoine
+Atallah, Ralf Herbrich, Stuart Bowers, et al. 2014. Practical lessons from predicting
+clicks on ads at facebook. In Proceedings of the eighth international workshop on
+data mining for online advertising. 1–9.
+[14] Will Hill, Larry Stead, Mark Rosenstein, and George Furnas. 1995. Recommending
+and evaluating choices in a virtual community of use. In Proceedings of the SIGCHI
+conference on Human factors in computing systems. 194–201.
+[15] Rodolphe Jenatton, Nicolas Roux, Antoine Bordes, and Guillaume R Obozinski.
+2012. A latent factor model for highly multi-relational data. Advances in neural
+information processing systems 25 (2012).
+[16] Christopher C Johnson. 2014. Logistic matrix factorization for implicit feedback
+data. Advances in Neural Information Processing Systems 27, 78 (2014), 1–9.
+[17] Seong Ku Kang, Junyoung Hwang, Dongha Lee, and Hwanjo Yu. 2019. Semi-
+Supervised Learning for Cross-Domain Recommendation to Cold-Start Users. In
+the 28th ACM International Conference.
+[18] Yehuda Koren, Robert Bell, and Chris Volinsky. 2009. Matrix factorization tech-
+niques for recommender systems. Computer 42, 8 (2009), 30–37.
+[19] Bin Li, Qiang Yang, and Xiangyang Xue. 2009. Transfer learning for collaborative
+filtering via a rating-matrix generative model. In Proceedings of the 26th annual
+international conference on machine learning. 617–624.
+[20] Paul Pu Liang, Terrance Liu, Liu Ziyin, Nicholas B Allen, Randy P Auerbach,
+David Brent, Ruslan Salakhutdinov, and Louis-Philippe Morency. 2020. Think
+locally, act globally: Federated learning with local and global representations.
+arXiv preprint arXiv:2001.01523 (2020).
+[21] Guanyu Lin, Feng Liang, Weike Pan, and Zhong Ming. 2020. Fedrec: Federated
+recommendation with explicit feedback. IEEE Intelligent Systems 36, 5 (2020),
+21–30.
+[22] Yujie Lin, Pengjie Ren, Zhumin Chen, Zhaochun Ren, Dongxiao Yu, Jun Ma,
+Maarten de Rijke, and Xiuzhen Cheng. 2020. Meta matrix factorization for
+federated rating predictions. In Proceedings of the 43rd International ACM SIGIR
+Conference on Research and Development in Information Retrieval. 981–990.
+[23] Greg Linden, Brent Smith, and Jeremy York. 2003. Amazon. com recommenda-
+tions: Item-to-item collaborative filtering. IEEE Internet computing 7, 1 (2003),
+76–80.
+[24] Jian Liu, Pengpeng Zhao, Fuzhen Zhuang, Yanchi Liu, Victor S Sheng, Jiajie Xu,
+Xiaofang Zhou, and Hui Xiong. 2020. Exploiting aesthetic preference in deep
+cross networks for cross-domain recommendation. In Proceedings of The Web
+Conference 2020. 2768–2774.
+[25] Shuchang Liu, Shuyuan Xu, Wenhui Yu, Zuohui Fu, Yongfeng Zhang, and Amelie
+Marian. 2021. FedCT: Federated collaborative transfer for recommendation.
+In Proceedings of the 44th international ACM SIGIR conference on research and
+development in information retrieval. 716–725.
+[26] Tong Man, Huawei Shen, Xiaolong Jin, and Xueqi Cheng. 2017. Cross-domain
+recommendation: An embedding and mapping approach.. In IJCAI, Vol. 17. 2464–
+2470.
+[27] Brendan McMahan, Eider Moore, Daniel Ramage, Seth Hampson, and
+Blaise Aguera y Arcas. 2017. Communication-efficient learning of deep net-
+works from decentralized data. In Artificial intelligence and statistics. PMLR,
+1273–1282.
+[28] Khalil Muhammad, Qinqin Wang, Diarmuid O’Reilly-Morgan, Elias Tragos, Barry
+Smyth, Neil Hurley, James Geraci, and Aonghus Lawlor. 2020. Fedfast: Going
+beyond average for faster training of federated recommender systems. In Proceed-
+ings of the 26th ACM SIGKDD International Conference on Knowledge Discovery &
+Data Mining. 1234–1242.
+[29] M. Nasr, R. Shokri, and A. Houmansadr. 2019. Comprehensive Privacy Analy-
+sis of Deep Learning: Passive and Active White-box Inference Attacks against
+Centralized and Federated Learning. In IEEE Symposium on Security and Privacy
+(SP).
+[30] István Pilászy, Dávid Zibriczky, and Domonkos Tikk. 2010. Fast als-based matrix
+factorization for explicit and implicit feedback datasets. In Proceedings of the
+fourth ACM conference on Recommender systems. 71–78.
+[31] Steffen Rendle. 2010. Factorization machines. In 2010 IEEE International conference
+on data mining. IEEE, 995–1000.
+[32] Paul Resnick, Neophytos Iacovou, Mitesh Suchak, Peter Bergstrom, and John
+Riedl. 1994. Grouplens: An open architecture for collaborative filtering of netnews.
+In Proceedings of the 1994 ACM conference on Computer supported cooperative
+work. 175–186.
+[33] Badrul Sarwar, George Karypis, Joseph Konstan, and John Riedl. 2001. Item-based
+collaborative filtering recommendation algorithms. In Proceedings of the 10th
+international conference on World Wide Web. 285–295.
+[34] Chuhan Wu, Fangzhao Wu, Mingxiao An, Jianqiang Huang, Yongfeng Huang,
+and Xing Xie. 2019. Neural news recommendation with attentive multi-view
+learning. arXiv preprint arXiv:1907.05576 (2019).
+[35] Hong-Jian Xue, Xinyu Dai, Jianbing Zhang, Shujian Huang, and Jiajun Chen.
+2017. Deep matrix factorization models for recommender systems.. In IJCAI,
+Vol. 17. Melbourne, Australia, 3203–3209.
+[36] Feng Yuan, Lina Yao, and Boualem Benatallah. 2019. DARec: Deep domain
+adaptation for cross-domain recommendation via transferring rating patterns.
+arXiv preprint arXiv:1905.10760 (2019).
+[37] Qian Zhang, Dianshuang Wu, Jie Lu, Feng Liu, and Guangquan Zhang. 2017. A
+cross-domain recommender system with consistent information transfer. Decision
+Support Systems 104 (2017), 49–63.
+[38] Cheng Zhao, Chenliang Li, Rong Xiao, Hongbo Deng, and Aixin Sun. 2020.
+CATN: Cross-Domain Recommendation for Cold-Start Users via Aspect Transfer
+Network. ACM (2020).
+[39] Feng Zhu, Yan Wang, Chaochao Chen, Guanfeng Liu, Mehmet Orgun, and Jia Wu.
+2020. A deep framework for cross-domain and cross-system recommendations.
+arXiv preprint arXiv:2009.06215 (2020).
+[40] Feng Zhu, Yan Wang, Chaochao Chen, Jun Zhou, Longfei Li, and Guanfeng Liu.
+2021. Cross-domain recommendation: challenges, progress, and prospects. arXiv
+preprint arXiv:2103.01696 (2021).
+2188
+

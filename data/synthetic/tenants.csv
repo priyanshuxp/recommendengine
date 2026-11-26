@@ -1,0 +1,4 @@
+tenant_id,tenant_name,industry,country,state,city,currency,timezone,created_at,is_active
+t-pj-elec-001,PJ ELECTRONIC,Electronics,India,Maharashtra,Mumbai,INR,Asia/Kolkata,2023-01-15T09:00:00,true
+t-miro-hard-002,MIROHARDWARE,Electronics,India,Karnataka,Bengaluru,INR,Asia/Kolkata,2024-10-01T11:30:00,true
+t-snitch-cloth-003,SnitchClothing,Clothing,India,Delhi,New Delhi,INR,Asia/Kolkata,2023-06-10T10:15:00,true

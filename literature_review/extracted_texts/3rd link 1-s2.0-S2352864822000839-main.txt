@@ -1,0 +1,908 @@
+--- PAGE 1 ---
+FedCDR: Privacy-preserving federated cross-domain recommendation
+Dengcheng Yan a, Yuchuan Zhao a, Zhongxiu Yang b, Ying Jin c, Yiwen Zhang a, *
+a School of Computer Science and Technology, Anhui University, Hefei, China
+b Weifang Key Laboratory of Blockchain on Agricultural Vegetables, Weifang University of Science and Technology, Weifang, China
+c Department of Management, Hefei University, Hefei, China
+ARTICLE INFO
+Keywords:
+Cross-domain recommendation
+Federated learning
+Privacy preserving
+ABSTRACT
+Cross-Domain Recommendation (CDR) aims to solve data sparsity and cold-start problems by utilizing a relatively
+information-rich source domain to improve the recommendation performance of the data-sparse target domain.
+However, most existing approaches rely on the assumption of centralized storage of user data, which undoubtedly poses
+asigniﬁcant risk of user privacy leakage because user data are highly privacy-sensitive. To this end, we propose a
+privacy-preserving Federated framework for Cross-Domain Recommendation, called FedCDR. In our method, to avoid
+leakage of user privacy, a general recommendation model is trained on each user's personal device to obtain embed-
+dings of users and items, and each client uploads weights to the central server. The central server then aggregates the
+weights and distributes them to each client for updating. Furthermore, because the weights implicitly contain private
+information about the user, local differential privacy is adopted for the gradients before uploading them to the server for
+better protection of user privacy. To distill the relationship of user embedding between two domains, an embedding
+transformation mechanism is used on the server side to learn the cross-domain embedding transformation model.
+Extensive experiments on real-world datasets demonstrate that our method achieves performance comparable with that
+of existing data-centralized methods and effectively protects user privacy.
+1. Introduction
+Recommendation Systems (RSs) play a vital role in addressing in-
+formation overload in the Internet era [1–3]. A traditional RS is typically
+based on a single domain [4–6], in which users interact with only a single
+type of item. For instance, YouTube recommends videos that may interest
+users based on their video viewing history. Last.fm recommends music
+that users might be interested in based on the music they tag. However,
+users’ interests are rarely singular but extend into different application
+areas [7,8]. Moreover, such single-domain recommendation systems
+often fail to provide accurate recommendations when dealing with new
+users, that is, cold-start users, because of the lack of user behavior data.
+Meanwhile, the data sparsity problem [9] can lead to a dramatic decrease
+in recommendation quality because of the challenge of calculating the
+accurate nearest neighbor of a user or an item.
+Cross-Domain Recommendation (CDR) [10] is proposed to circumvent
+these problems. CDR leverages a relatively information-rich source domain
+to improve the recommendation quality of the information-sparse target
+domain, which effectively solves data sparsity and cold-start issues. Taking
+the famous community website Douban1 as an example, users merely score
+books but not movies on it. The Douban recommendation system can
+recommend movies to them based on their feedback on books because the
+same users are much more likely to have the same taste in different domains.
+Most existing CDRs are based on the assumption that data are shared be-
+tween different domains [11]. For example, the Combined Matrix Factor-
+ization (CMF) [12] model jointly learns user and item embeddings from the
+interaction matrices of different domains. Unfortunately, there is no doubt
+that sharing raw data between the source and target domains will lead to the
+signiﬁcant potential for privacy leakage because user behavior on websites
+is privacy-sensitive [13]. Furthermore, with new privacy regulations being
+enacted around the world (e.g., GDPR2 and CCPA3), a large number of users
+are expected to refuse to share data with web servers.
+* Corresponding author.
+E-mail addresses: yanzhou@ahu.edu.cn (D. Yan), zhao-yc@foxmail.com (Y. Zhao), yangzhongxiu@wfust.edu.cn (Z. Yang), jiny@hfuu.edu.cn (Y. Jin),
+zhangyiwen@ahu.edu.cn (Y. Zhang).
+1 https://www.douban.com/.
+2 https://ec.europa.eu/info/law/law-topic/data-protection/eu-data-protection-rules_en.
+3 https://oag.ca.gov/privacy/ccpa.
+Contents lists available at ScienceDirect
+Digital Communications and Networks
+journal homepage: www.keaipublishing.com/dcan
+https://doi.org/10.1016/j.dcan.2022.04.034
+Received 25 August 2021; Received in revised form 14 April 2022; Accepted 28 April 2022
+Available online 5 May 2022
+2352-8648/© 2022 Chongqing University of Posts and Telecommunications. Publishing Services by Elsevier B.V. on behalf of KeAi Communications Co. Ltd. This is an
+open access article under the CC BY-NC-ND license (http://creativecommons.org/licenses/by-nc-nd/4.0/).
+Digital Communications and Networks 8 (2022) 552–560
+
+--- PAGE 2 ---
+To avoid user privacy leakage, consideration should be given to not
+sharing user interaction data. Existing CDR methods that consider pri-
+vacy protection are extremely limited. For example, CCMF [14] proposes
+hiding real data in the source domain with differential privacy in the ﬁrst
+stage using a conﬁdence matrix to make the perturbation data more
+efﬁcient and then sharing the protected data with the target domain.
+NATR [11] proposes sharing only item embeddings rather than user
+embeddings between source and target domains to avoid leakage of
+user-related information; this approach extracts useful information from
+item embeddings by leveraging the powerful representation ability of
+neural networks. Note that although these methods protect users’ privacy
+to some extent, they are all based on a centralized learning approach, and
+the data are still at risk of being attacked if stored on the server side [15].
+In this study, to overcome this challenge, we propose a privacy-
+preserving method for CDR. Because user interaction information is
+highly sensitive, we integrate Federated Learning (FL) [16] into a CDR
+called FedCDR to collaboratively train the model without needing to
+centrally store user behavior data for high-level privacy protection. FL
+was proposed in recent years by Google, and its main idea is that data are
+locally stored on users’ personal devices. Only intermediate results, such
+as gradients or weights, are communicated to the server. FL reduces the
+risk of privacy leakage and costs compared with conventional centralized
+machine learning approaches.
+The core idea of FedCDR is as follows. (i) The central server maintains a
+global shared recommendation model. Because user behavior data on
+websites or in applications are stored on users' devices and can provide
+signiﬁcant supervisory information for model training, we train the model
+based on these local data. Worth mentioning is that the users engaged in
+the training were all bridge users in the source and target domains. The
+local model parameters (i.e., weights) of a group of randomly selected
+users are uploaded to the server to ensure that users' privacy data do not
+leave their devices. The central server then aggregates the parameters and
+updates the global recommendation model maintained on it. Subse-
+quently, the updated global model was distributed to each user device for a
+local model update. This process was performed for multiple rounds until
+the training process converged. Although FL ensures that data are not
+shared between users, the risk of privacy leakage still exists; for example, a
+malicious participant or server can reason out participants' sensitive in-
+formation from the shared parameters [17,18]. Therefore, we apply the
+Local Differential Privacy (LDP) [19] technique to encrypt local model
+parameters and then upload them to the server, thus better protecting the
+user's privacy at the cost of a slight loss in performance. (ii) After obtaining
+the representations (i.e., embeddings). of users and items in the source and
+target domains in a federated manner, the central server mines the po-
+tential relationships between the source and target domains through an
+embedding transformation layer, that is, learning a transformation func-
+tion based on the representations of bridge users in domains. (iii) Using the
+embedding transformation layer and the representations of the cold-start
+users in the source domain, we can obtain the corresponding user repre-
+sentations of these users in the target domain. Then, recommendations can
+be made for new users, thus effectively solving the cold-start problem.
+The main contributions of this paper are summarized as follows.
+(1) We propose a Federated framework for Cross-Domain Recom-
+mendation, called FedCDR. Sensitive user behavior data are
+stored locally, thereby reducing the risk of privacy leakage.
+(2) We apply LDP to the parameters communicating between user
+devices and servers for further privacy preservation. In addition,
+we design a novel embedding transformation mechanism to
+explicitly model the relationship between the source and the
+target domains.
+(3) We conduct extensive experiments on three real-world datasets to
+demonstrate the effectiveness of our method in terms of the
+recommendation performance and privacy preservation.
+The remainder of this paper is organized as follows. Section 2
+discusses related studies. Section 3 introduces the concepts and princi-
+ples of the FL and LDP. Section 4 elaborates on our proposed FedCDR
+method. Section 5 describes extensive experiments. Finally, we summa-
+rize our work in Section 6.
+2. Related works
+In this section, we discuss existing researches related to our work,
+including CDR and privacy-preserving work in recommendation.
+2.1. Cross-domain recommendation
+CDR aims to leverage the data collected from the source domain to
+alleviate cold-start and data sparsity issues in the target domain. The joint
+analysis of the two datasets explores the possibility of using their correla-
+tions to better understand the underlying nature of the datasets and provide
+more meaningful insights to improve the accuracy of the recommendation.
+For example, CMF [12] is proposed to achieve knowledge integration across
+domains by jointly analyzing two datasets that have a common low-rank
+subspace in their coupled dimension and sharing user factors across do-
+mains. CBT [20] targets improving recommendations in one domain by
+utilizing similar latent rating patterns from another as the target domain.
+MMMF [21] uses active transfer learning to construct entity correspondence
+between the source and target domains and achieves better performance
+than CBT. CDTF [22] captures the triadic relation of the user-item-domain
+by tensor factorization because of the unacquainted world of users. Subse-
+quent works, such as MV-DNN [22], GCBAN [23], EMCDR [24], and CATN
+[25], utilize Multilayer Perceptron (MLP) [26] to capture the nonlinear
+relationship between the source and the target domains, offering high
+ﬂexibility for learning the domain-speciﬁc features of entities in each
+domain.
+However, none of the aforementioned CDR methods considers pri-
+vacy protection. These methods are based on data-centered storage; that
+is, users’ behavior data are uploaded to the central server, which carries
+the risk of being attacked. However, user behavior information is sensi-
+tive. Therefore, the risk of privacy leakage is high.
+2.2. Privacy-preserving work in recommendation
+RSs analyze users' item preference information to predict the level of
+interest in new items and generate recommendation lists. The users'
+preference information includes explicit (users' rating of items) and im-
+plicit (users' interaction history [27,28], such as the pages that the user
+has visited and the items that the user has purchased). Because prefer-
+ence information often involves users’ personal privacy, a long-standing
+concern is over how to protect privacy in RSs.
+Related to protecting users' privacy, a number of studies have been
+done in the area of recommendation [29]. [30] proposes a collaborative
+ﬁltering approach based on a probabilistic factor analysis model with
+privacy protection provided by peer-to-peer protocols [31]. performs
+differential privacy in the model learning phase to provide privacy
+guarantees for users. [32] presents a systematic study that exploits the
+trade-off between users' interest-functionality interactions and privacy
+preferences to make personalized privacy-preserving App recommenda-
+tions. [33] proposes a privacy-preserving recommendation method that
+applies differential privacy to matrix factorization. DMF [34]isa
+distributed MF framework based on a distributed training technique of a
+random wandering algorithm to train MF models on each user's end for
+POI recommendation. The aforementioned studies are based on a
+single-domain recommendation. In recent years, a limited number of
+studies are conducted on privacy protection in the area of CDRs. CCMF
+[14] applies an obfuscation mechanism to raw data by adding noise to
+meet the criterion of differential privacy, and then performs
+conﬁdence-aware collective matrix factorization in the target domain to
+exploit the transferred obfuscated interaction matrix. NATR [11] pro-
+poses sharing information on the item side and transferring the item
+D. Yan et al. Digital Communications and Networks 8 (2022) 552–560
+553
+
+--- PAGE 3 ---
+embedding between domains, which avoids the leakage of user-related
+data. However, the aforementioned CDR methods rely on centrally
+stored user-behavior data, which can be fully shared across domains.
+They require collecting user behavior data and then centrally storing
+them in the service providers' central servers, and the data are at sig-
+niﬁcant risk of being attacked [13].
+FL eliminates the risk of centralized storage. In recent years, FL has been
+extensively applied to recommendation scenarios [15,35,36]. Initially, FCF
+obtains [35] user and item embeddings based on local data stored in each
+device. The user embeddings are updated locally, whereas the item em-
+beddings are uploaded to the central server, and its gradients from a large
+number of users are aggregated by the server for further item embedding
+updates. The updated item embeddings are then distributed to each client
+for model training. However, this method has been proven to be insecure in
+FedMF [36] because user-related information can be inferred from gradi-
+ents. In FedMF, item embeddings are no longer uploaded directly to the
+server but are protected via homomorphic encryption.
+In this study, we propose a novel privacy-preserving model that gives
+users the choice to maintain data privacy. The model not only ensures
+prediction accuracy but also protects users’ privacy.
+3. Preliminaries
+In this section, we introduce the concepts and principles of FL and
+LDP.
+3.1. Federated learning
+FL is a distributed machine-learning method. Assume that there are N
+clients, U ¼ {U1, U2, …, UN}, where |U| ¼ N. Each client has its own
+dataset, Di 2 {D1, D2, …, DN}. For a speciﬁc iteration t, the training
+process can be divided into the following steps.
+/C15 Step 1. The central server distributes global parameters W(t) to L
+randomly selected clients Ui(i ¼ 1, 2, …, L), where L /C20 |N|.
+/C15 Step 2. Ui independently trains the model based on the local data. The
+update of client i can be written as wðtÞ i ¼ wðt/C01Þ i /C0 αg, where α is the
+learning rate, and g is the gradient. Stochastic Gradient Gescent (SGD)
+is widely used for this process. Then, each client uploads the updated
+parameter wðtÞ i to the server.
+/C15 Step 3. The central server aggregates the parameters of each client
+through a secure communication method and speciﬁc aggregation
+algorithms, such as FedAVG [37], to obtain a new global parameter
+W(t) that can be calculated as follows:
+Wðtþ1Þ ¼ 1 jDLj XL i¼1 jDi j/C1wðtÞ i (1)
+where Di is the dataset of client i, DL is the dataset of L randomly selected
+clients, and jDLj¼PL i¼1jDij.
+This process is executed iteratively until the model converges.
+3.2. Local differential privacy
+LDP [38] provides strong technical guarantees of data privacy and
+protection. For a set of users, each user corresponds to one record t. Let t
+be the input vector and y the output vector perturbed by a randomized
+algorithm M. This deﬁnition can be expressed as follows.
+Deﬁnition 1.(ε - LDP): A randomized algorithm M: T → Y with
+domain T and range Y satisﬁes ε -LDP if and only if, for any inputs t, t
+0
+2
+T and output y 2 Y:
+Pr½MðtÞ¼y/C138/C20eεPr½Mðt 0 Þ¼y/C138 (2)
+where Pr[⋅] denotes the conditional probability density function. ε is the
+privacy budget that controls the balance between utility and privacy
+protection and ε ¼
+maxt;t0 jMðtÞ/C0Mðt
+0
+Þj
+λ , where λ denotes the strength of the
+noise. A smaller ε results in a higher level of privacy protection provided
+by the algorithm.
+Following previous studies [39,40], we implement M with a Laplace
+mechanism by adding well-designed noise to the user data.
+4. Methodologies
+4.1. Problem deﬁnition
+Suppose that the source domain is denoted as DS, and the target
+domain is denoted as DT. In the source domain, the set of entities DS can
+be represented as DS ¼ (US [ IS, RS), where US ¼fuS 1; uS 2; …; uS M g denotes
+the user sets in DS, and the number of users can be represented as |US| ¼
+M. Similarly, IS ¼fvS 1; vS 2; …; vS N g denotes the item sets in DS, and the
+number of items can be represented as |IS| ¼ N. RS ¼½rS i;j/C138M/C2N denotes the
+user ratings of items in DS, where ri,j denotes the rating of user i for item j.
+We deﬁne DT ¼ (UT [ IT, RT) similarly, where |UT| ¼ P,|IT| ¼ Q, and RT ¼
+½rT i;j/C138P/C2Q . Speciﬁcally, rS i;j and rT i;j 2f0;1;2;3;4;5;?g, where “?” denotes that
+the user has no rating for an item or an unobserved rating.
+Let UB ¼fuhgH h¼0 be bridge users with ratings for items in both DS and
+DT, where H denotes the number of bridge users. UC denotes the cold-
+start users who only have ratings for items in DS but have no ratings in
+DT and can be calculated as UC ¼ US /C0 UB. The goal of CDR is to predict
+the rating of UC on items in DT by taking UB as a bridge to transfer
+knowledge from DS to DT. The notations used in this paper are summa-
+rized in Table 1.
+4.2. Proposed FedCDR framework
+In this section, we introduce our FedCDR framework for training a
+privacy-preserving CDR model. In contrast to existing CDR models, in our
+Table 1
+Important notations.
+Symbol Description
+*Sand*T notations on domains
+S and T, e.g., DS represents source domain, DT represents
+target domain
+^* predicted notations,
+e.g., ^ruv represents the predicted
+rating of user u on item v
+U ¼ {u1, u2, …, uM} set of users
+I ¼ {v1, v2, …, vN} set of items
+R ¼½ri;j /C138M/C2N rating matrix
+ruv predicted ratings of user
+u on item v
+UB ¼fuh gH h¼0 bridge users
+UC set of cold-start users
+L number of randomly
+selected users
+Di dataset of client i
+DL dataset of L randomly
+selected clients
+e* u embedding of user u
+in a speciﬁc domain
+e* v embedding of item v
+in a speciﬁc domain
+ε privacy budget
+wu weights of user u
+on the local side
+Wu weights of user u
+on the server side
+W aggregated weights
+of all users
+K dimension of embedding
+D. Yan et al. Digital Communications and Networks 8 (2022) 552–560
+554
+
+--- PAGE 4 ---
+proposed FedCDR framework, user-item interaction data are stored
+locally on users' devices rather than uploaded to the server, thus reducing
+users’ privacy concerns. Fig. 1 illustrates the framework of our FedCDR
+model, which consists of the following three layers.
+Local embedding layer: We obtain the user and item representations
+on the client side with the interaction data stored locally and a repre-
+sentation learning model downloaded from the server.
+Embedding transformation layer: We transfer representations of
+bridge users in the source domain into the target domain in the server to
+model the cross-domain relationship based on a multilayer perceptron.
+Prediction layer: We make recommendations for cold-start users in
+the target domain with the representation of the source domain and
+transformation model.
+In the following, we elaborate in detail on these three layers.
+4.2.1. Local embedding layer
+In this layer, the central server maintains a representation learning
+model. Each user involved in model training acts as a client. In each
+iteration, the central server randomly selects a certain percentage of
+clients and distributes the current representation-learning model to
+them. Clients train the model using their data and then upload the model
+parameters to the central server. The central server aggregates model
+parameters and updates the global model. It is worth mentioning that any
+representation learning model can be employed in our framework to
+obtain embedding of users and items (e.g., MF [41], BPR [42], and GMF
+[43]). Here, we employ Generalized Matrix Factorization (GMF) to learn
+the representation vector, which adds a fully connected layer to the
+output of MF to mine nonlinear information.
+(1) Initialization A global representation learning model (e.g., GMF) is
+employed on the central server. Clients participate in the model's
+training process. The central server randomly selects a number of
+users and distributes the initial model parameters to each user for
+model training.
+(2) Local model training In contrast to traditional Matrix Factorization
+(MF), we obtain the embeddings of users and items using GMF,
+which is more generalizable. First, we construct the embeddings
+of users and items in DS and DT. Taking user u and item v in DS as
+an example, the corresponding embedding vectors can be denoted
+as eS u 2 RK and eS v 2 RK , respectively, where K represents the
+embedding dimension. We only use the source domain as an
+example, and the target domain is handled similarly.
+Notably, the previously described embedding vector serves as its
+initial state, which is subsequently optimized in an end-to-end manner.
+Speciﬁcally, we perform an element-wise product between the user and
+item embedding, which is then fed into a fully connected layer to obtain
+the prediction score.
+^rS uv ¼ W>ðeS u /C12 eS v Þ (3)
+where W 2 R1/C2K denotes the weight of the fully connected layer DS.
+Clients train the model in DS by optimizing the following loss function:
+min
+eu ;ev
+0
+@ 1
+NS
+X
+ðu;vÞ2RM/C2N
+/C13/C13rS uv /C0 ^rS uv /C13/C132 2 þ λu X
+u
+/C13/C13eS u /C13/C132 2 þ λv X
+v
+/C13/C13eS v k2 2
+1
+A (4)
+where NS denotes the number of user-item interactions in DS. k ⋅k2 de-
+notes the L2-norm. λu and λv denote the regularization terms of the user
+and item sides, respectively. The parameters of the GMF model can be
+learned through the optimization of the objective function using Sto-
+chastic Gradient Descent (SGD). In particular, given user u and item v,
+along with its rating ruv, the training process for the t-th iteration is as
+follows:
+eðtþ1Þ u ← eðtÞ u /C0 α /C1 gðtÞ u (5)
+eðtþ1Þ v ← eðtÞ v /C0 α /C1 gðtÞ v (6)
+where eu and ev denote the embeddings of user u and item v, respectively.
+Both gu and gv denote the gradients of the local model, which can be
+expressed as gu ¼ðruv /C0^ruvÞev þ λueu and gv ¼ðruv /C0 ^ruvÞeu þ λvev.
+Because the gradients can be used to deduce the user's real information,
+we employ the LDP for gradients to better protect user privacy. For
+simplicity, we denote gu and gv as g, which is perturbed by a randomized
+algorithm M as follows:
+Fig. 1. The framework of FedCDR model.
+D. Yan et al. Digital Communications and Networks 8 (2022) 552–560
+555
+
+--- PAGE 5 ---
+MðgÞ ≜ clipðg; δÞþLað0; λÞ (7)
+where clip(g, δ) denotes a gradient clipping technique that limits the
+gradient g to the scale of δ to prevent gradient explosion and better train
+the model. La(0, λ) denotes Laplace noise with a mean value of 0, and λ
+controls the strength of the Laplace noise. The larger λ, the greater the
+noise and the better for privacy protection. We denote the randomly
+disturbed gradients as ~g ¼MðgÞ. The local model is then updated with
+the encrypted gradients. wu denotes the weights on the u-th user's device,
+and the update process for wu can be represented as follows:
+wðtþ1Þ u ← wðtÞ u /C0 α /C1 ~g (8)
+After randomizing the operation of the gradients by utilizing the LDP
+technique, inferring the raw user data from the weights is almost
+impossible [15]. The weights on the client side are then uploaded to the
+central server for aggregation.
+(3) Global model aggregation. The clients upload the updated param-
+eters to the central server, which performs federal aggregation
+using a speciﬁc aggregation algorithm to update the model
+(FedAVG [37] is used here). The aggregation process can be
+expressed as follows:
+W ¼ 1P
+u2U jDLj
+X
+u2U
+jDuj/C1Wu (9)
+where U is the set of users that participate in the training of this round.
+Wu is the weight of user u on the server side from the local model. Du is
+the dataset of user u, and DL is the dataset of users when training the local
+model. Because the weights are obtained from the perturbed gradients,
+deducing the user's real information based on these perturbed weights is
+difﬁcult.
+Finally, the central server distributes the aggregated model weights
+W to each client who participates in the model training and then pro-
+ceeds to the next round of training. Analogously, the item side is similarly
+treated.
+4.2.2. Embedding transformation layer
+Through the local embedding layer, we can obtain the embeddings of
+user u and item v in DS and DT, respectively, which can be denoted as feS u;
+eS v ;eT u ;eT v g. User embedding expresses the user's characteristics in a certain
+domain, and the representations of the same user in two related domains
+are highly correlated. The main purpose of the embedding trans-
+formation layer is to obtain the relationship between different domains.
+Therefore, explicitly constructing a transformation model between DS
+and DT is important. As with representation learning in the ﬁrst layer, any
+transfer-learning method can be used in this layer. Here, we employ an
+MLP in the embedding transformation layer because of its ability to ﬁt
+any function and the good trade-off between simplicity and effectiveness.
+The MLP model in the transformation layer is deﬁned as follows:
+x0 ¼ eS u
+x1 ¼ tanhðW> 1 x0 þ b1 Þ
+x2 ¼ tanhðW> 2 x1 þ b2 Þ
+…
+xn ¼ tanhðW> n xn/C01 þ bn Þ
+^eu ¼ sigmoidðP>xnÞ
+(10)
+where Wn and bn denote the trainable weight matrix and the bias vector
+for the n-th layer, respectively. P denotes the weight of the output layer.
+Speciﬁcally, the structure of the embedding transformation layer can be
+expressed as 2n /C2 K → 2n/C01 /C2 K → … → 2/C14 /C2 K, where K denotes the
+embedding dimensions of the users and items. We adopted the rectiﬁer
+(ReLU) as the activation function for each hidden layer, which proved to
+be nonsaturable. ReLU is well-suited for sparse data and reduces the
+possibility of model overﬁtting. The MLP is built in a tower structure that
+has the bottom layer as the widest, and then it uses fewer neurons layer
+by layer.
+MLP utilizes a back-propagation algorithm to address the optimiza-
+tion problem that minimizes the difference between the user embedding
+in DS and the corresponding user embedding in DT. The loss function is
+expressed as follows:
+L¼ 1 Utrain X u2Utrain ðeT u /C0 ^euÞ 2 (11)
+where Utrain ¼ UB /C0 UC. We apply Adam [44] to train the embedding
+transformation model and iterate through the training set to update the
+parameters until the model converges.
+4.2.3. Prediction layer
+After these two layers, we can predict the interactions of cold-start
+users in the target domain and make recommendations for them based
+on the transferred embedding of cold-start users ^eu and the item
+embedding eT v of the target domain. Because we focus on a general
+framework for CDR based on FL, a simple but effective inner product
+model is employed to predict user ratings for items, as shown in the
+following equation.
+^ruv ¼ ^eu /C12 eT v (12)
+where ^eu is the transferred embedding of cold-start user u, eT v is the
+embedding of items in the target domain, and /C12 denotes the inner
+product. Finally, we can make recommendations for cold-start users
+based on predicted ratings. The main process of the proposed FedCDR is
+summarized in Algorithm 1.
+4.2.4. Privacy analysis
+In this section, we analyze why our FedCDR framework can protect
+the privacy of users in the CDR scenario. First, we introduce the concept
+of FL into the CDR. In the proposed framework, users' data are never
+uploaded to the central server but are always stored on their personal
+devices. Users download the model from the central server and train it
+using private data. Only model parameters that contain much less user
+information are uploaded to the server to update the global model.
+Therefore, the decentralized data storage approach can effectively pro-
+tect users' private data from leakage. Furthermore, although the user
+information contained in the model parameters is implicit, this proves
+that inferring the user's real data is possible [15]. Therefore, we employ
+the LDP technique to train the local model by adding noise that obeys the
+Laplace distribution before uploading the local model parameters to the
+central server, which further enhances the privacy protection of users'
+private data. Because the upper threshold of maxt;t0 jMðtÞ/C0Mðt
+0
+Þj is 2δ
+in our FedCDR framework according to Section 3.2, the upper threshold
+of the privacy budget ε is 2δ λ [45]. Obviously, a smaller clipping threshold
+δ or higher noise strength λ results in a smaller privacy budget ε. How-
+ever, a privacy budget that is too small will reduce the availability of the
+data, which will reduce the recommendation performance. Therefore, we
+need to ﬁnd a trade-off between the model's performance and privacy
+protection.
+D. Yan et al. Digital Communications and Networks 8 (2022) 552–560
+556
+
+--- PAGE 6 ---
+Algorithm 1. FedCDR.
+5. Experiments
+5.1. Dataset
+To evaluate our model against well-known baselines, we conduct
+experiments on the Douban dataset,4 where users rated books, movies,
+and others, creating a natural CDR scenario with shared users. We chose
+three relevant datasets as the three domains: DoubanBook, DoubanMo-
+vie, and DoubanMusic. The detailed statistics for the three Douban
+datasets are shown in Table 2.
+Every two domains can form a pair of CDR scenarios because of the
+fact that domains are related to each other; therefore, we get three CDR
+scenarios. In each scenario, the domain with the highest ratings was
+considered the source domain and the other as the target domain. To
+validate the effectiveness of the proposed framework in the CDR task, we
+randomly sample a fraction η ¼ {10%, 20%, 50%, 60%} of bridge users as
+cold-start users; that is, the ratings are masked and not used as training
+data but only used for testing purposes. The remaining users are used for
+model training. Table 3 lists the detailed statistics for the cross-domain
+scenarios.
+5.2. Baseline methods
+We compare the performance of our proposed FedCDR with the
+following baseline models: traditional and recent state-of-the-art.
+/C15 CMF [12]. It is a type of transfer learning method that decomposes the
+rating matrices of the source and target domains in which user
+embedding is shared.
+/C15 CST [46]. It integrates the knowledge of overlapped users and items
+in the source domain through a transfer learning framework and then
+migrates the learned knowledge to the target domain, thereby
+reducing data sparsity.
+/C15 EMCDR [24]. First, it proposes a three-step optimization method for
+CDR, which ﬁrst employs a latent factor model to map users and items
+in the source and target domains into different latent spaces, and then
+learns a mapping function between the different latent spaces to
+obtain the relationship between the two domains.
+/C15 CCMF [14]. It is one of the few approaches that focus on the risk of
+privacy leakage of data sharing in CDR, which ﬁrst applies an
+obfuscation mechanism to raw data by adding noise to meet the cri-
+terion of differential privacy and then performs conﬁdence-aware
+collective matrix factorization in the target domain to exploit the
+transferred obfuscated interaction matrix.
+/C15 CenCDR. It has the same recommendation model as FedCDR, except
+that the training data are locally stored.
+5.3. Experiment setup
+We implement the proposed FedCDR model using TensorFlow. The
+hyperparameters are tuned by a grid search, which is widely used in
+many studies. For the local embedding layer, we use the Gaussian dis-
+tribution to initialize the model parameters randomly, with a mean of
+0 and a standard deviation of 0.01. We apply Adam for model optimi-
+zation, searching for a learning rate in the range of {0.0001, 0.001,
+0.005, 0.01, 0.05, 0.1, 0.5}. The batch size is tested between {128, 256,
+512, 1024}. For the embedding transformation layer, we construct a
+four-hidden-layer structure. The dimension K of the embeddings of users
+Table 2
+Statistics of the Douban datasets.
+Dataset #users #items #ratings Density
+Book 2719 6778 96,041 0.0052
+Music 2719 5568 69,709 0.0046
+Movie 2719 9566 1,133,420 0.0436
+Table 3
+Statistics of the Douban datasets. η denotes the number of cold-start users. “S” and “T” denote the source and the target domains, respectively.
+Scenario domain dataset bridge users η ¼ 60% η ¼ 50% η ¼ 20% η ¼ 10%
+S Movie
+#1 T Book 2106 1263 1053 421 210
+S music
+#2 T Book 1566 939 783 313 156
+S Movie
+#3 T Music 1666 999 833 333 166
+4 https://github.com/FengZhu-Joey/GA-DTCDR/tree/main/Data.
+D. Yan et al. Digital Communications and Networks 8 (2022) 552–560
+557
+
+--- PAGE 7 ---
+and items is set to 8, 16, 32, and 64. The initialization of the weights and
+bias terms is based on the rules proposed in Ref. [47]. The activation
+function of the hidden layer is tanh, and that of the output layer is sig-
+moid. For the evaluation metric, we adopt the Root Mean Square Error
+(RMSE) and Mean Absolute Error (MAE) as performance metrics, which
+are widely adopted in many related studies for performance evaluation.
+The MAE metric is deﬁned as follows:
+MAE ¼ 1 N X ði;j;rij Þ2Rtest jrij /C0 ^rijj (13)
+where rij is the true rating value of user ui rates on item vj and ^rij denotes
+the predicted rating value that ui may rate on vj. Moreover, Rtest is the test
+set of user ratings, and N is the number of ratings in the test set. The
+metric RMSE is deﬁned as:
+RMSE ¼
+ﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃ
+1
+N
+X
+ði;j;rij Þ2Rtest
+ðrij /C0 ^rijÞ2
+s
+(14)
+From the deﬁnitions, we can see that a smaller value of MAE or RMSE
+indicates better performance.
+5.4. Experimental results
+5.4.1. Prediction accuracy
+Tables 4 and 5 represent the RMSE and MAE in different scenarios
+under different methods. The dimension of embedding is set to 32 in each
+method, and the learning rate is the optimal parameter in its search
+range. In FedCDR, the number of users randomly selected by the central
+server each time is set to 5, and the repetition time in each epoch is set to
+500. The parameters related to the privacy budget ε are set as follows: λ
+¼ 0.01 and δ ¼ 0.005. To show the experiment results more visually, we
+present the results graphically, as shown in Fig. 2. We analyzed the re-
+sults as follows.
+First, FedCDR achieves the best performance compared with all
+baselines for CDR methods without privacy preservation, such as CMF,
+CST, and EMCDR. For example, in scenario 1, when K ¼ 32 and the
+percentage of cold-start users is 10%, the RMSE of FedCDR is 0.9141,
+which performs better than CMF by 7.61%, CST by 5.89%, and EMCDR
+by 3.83%. CMF and CST use a traditional MF model to obtain user rep-
+resentations, whereas neural network-based models (e.g., our FedCDR)
+are able to obtain complex nonlinear relationships between users and
+items, enabling better recommendation performance. For EMCDR, the
+traditional MF method may not be conducive to handling sparse datasets
+Table 4
+Recommendation performance comparison with different sizes of cold-start users in
+terms of RMSE in three scenarios. (embedding dimension K ¼ 32).
+η ¼ 10% η ¼ 20% η ¼ 50% η ¼ 60%
+#1 #2 #3 #1 #2 #3 #1 #2 #3 #1 #2 #3
+CMF 0.9837 1.2777 1.0586 1.0512 1.3069 1.1425 1.0710 1.3462 1.2052 1.0736 1.3540 1.2706
+CST 0.9679 1.0045 0.9655 0.9729 1.0442 1.0141 0.9856 1.1789 1.0800 1.0230 1.3417 1.1189
+EMCDR 0.9491 0.9802 0.9661 0.9692 1.0011 1.0029 0.9811 1.0433 1.0048 0.9873 1.1127 1.0489
+CCMF 0.9566 1.0113 0.9862 0.9817 1.0441 1.0060 1.0077 1.1203 1.0103 1.0315 1.1287 1.1002
+FedCDR 0.9141 0.8945 0.9181 0.9716 0.9277 0.9809 0.9782 0.9526 0.9998 0.9963 0.9665 1.0023
+CenCDR 0.9100 0.8930 0.9152 0.9689 0.9248 0.9705 0.9700 0.9504 0.9711 0.9868 0.9518 0.9810
+Table 5
+Recommendation performance comparison with different sizes of cold-start users in terms of MAE in three scenarios. (embedding dimension K ¼ 32).
+η ¼ 10% η ¼ 20% η ¼ 50% η ¼ 60%
+#1 #2 #3 #1 #2 #3 #1 #2 #3 #1 #2 #3
+CMF 0.8080 1.0216 0.8496 0.8763 1.0441 0.9198 0.8980 1.0644 0.9526 0.9446 1.0629 1.0072
+CST 0.7708 0.8659 0.8227 0.7741 0.9033 0.8679 0.7928 1.0113 0.9124 0.8698 1.0532 0.9297
+EMCDR 0.7720 0.7550 0.7691 0.7669 0.7575 0.8040 0.7810 0.7766 0.8315 0.7840 0.8675 0.8351
+CCMF 0.7320 0.8225 0.8877 0.7898 0.8428 0.9220 0.8330 0.8834 0.9337 0.8608 0.8928 0.9589
+FedCDR 0.7140 0.6768 0.7210 0.7667 0.7210 0.7743 0.7791 0.7696 0.7964 0.7903 0.7801 0.8036
+CenCDR 0.7024 0.6650 0.7082 0.7607 0.7063 0.7609 0.7782 0.7635 0.7671 0.7848 0.7781 0.7754
+Fig. 2. Impact of the percentage of the cold-start users (η denotes the per-
+centage of the cold-start users).
+D. Yan et al. Digital Communications and Networks 8 (2022) 552–560
+558
+
+--- PAGE 8 ---
+and failed to effectively extract the features of users and items. In addi-
+tion, compared with CCMF, which considers privacy protection, FedCDR
+performs far better because CCMF directly encrypts data from the orig-
+inal data, which introduces excessive noise. Although FedCDR encrypts
+the model parameters, relatively less noise is introduced. In summary, we
+can conclude that the proposed FedCDR can provide accurate recom-
+mendations for cold-start users and privacy guarantees.
+Compared with CenCDR, which has the same recommendation model
+as FedCDR, except that the training data of CenCDR are stored centrally,
+the performance of FedCDR is slightly decreased. Understandably, cen-
+trally stored data are more conducive to model training than distributed
+stored data. Furthermore, LDP is applied to the proposed FedCDR for data
+protection, resulting in an aggregated model with noise, which is less
+accurate than the model obtained by training with the original data.
+However, the loss in accuracy is not signiﬁcant. Therefore, we can
+conclude that the FedCDR provides measurable privacy protection with
+an acceptable loss of precision.
+5.4.2. Impact of the size of cold-start users
+To explore the impact of the number of cold-start users, we conduct
+further experiments on four different proportion levels in three CDR
+scenarios, namely, 10%, 20%, 50%, and 60%. Taking as an example the
+percentage of cold-start users at 20%, we randomly ﬁlter 20% of the
+bridge users in both domains as cold-start users, removing the data from
+the target domain, whereas the source domain remained unchanged. The
+remaining data are used as the training set. The results are presented in
+Fig. 2(a–f). Both the RMSE and MAE are observed to become larger with
+an increase in the proportion of cold-start users, which means that a
+larger proportion of cold-start users results in fewer bridge users involved
+in the model training and worsening model accuracy. Moreover, intui-
+tively, the curve of the proposed FedCDR is relatively ﬂat; that is, the
+FedCDR is relatively less affected by the proportion of cold-start users,
+indicating that our model has a stronger feature learning capability and
+can better handle the cold-start problem while protecting user privacy.
+5.4.3. Privacy budget
+We explore the impact of two hyperparameters on our method, that
+is, the upper bound of gradient clipping δ and the strength of the Laplace
+noise λ in Eq. (7). The results are presented in Fig. 3.InFig. 3(a–f), we
+show the performance of FedCDR for different λ and δ. The prediction
+accuracy is observed to worsen with an increase in λ because a larger ε
+implies that the noise added to the weights is larger, reducing the privacy
+budget and decreasing data availability, leading to a less accurate ag-
+gregation model. Speciﬁcally, we observe that the prediction accuracy of
+the model decreases signiﬁcantly when λ > 0.04, and this trend is
+particularly apparent in Fig. (3) (c-d). Therefore, we prefer to set λ as
+0.03, which protects privacy without causing a signiﬁcant loss of accu-
+racy. In addition, we ﬁnd that the prediction accuracy worsens with a
+decrease in δ because a smaller δ means that more gradients are clipped,
+making it more difﬁcult to infer the original data of the model but
+sacriﬁcing a certain amount of accuracy. We must ﬁnd a balance between
+privacy protection and recommendation performance. Therefore, we set
+δ to 0.001, which is preferable for protecting privacy with a small loss of
+precision.
+5.4.4. The impact of user number
+In this section, we explore the effect of the number of randomly
+selected users in each round of federated training. We evaluate the pro-
+portion of sampled users as 0.2%, 0.4%, 0.6%, 0.8%, and 1%. The results
+are presented in Fig. 4. First, the ﬁgure makes it evident that the per-
+formance of FedCDR improves with the increasing proportion of users
+participating in each training round – particularly evident in the ﬁrst
+dataset – because of the fact that the model can learn more features and,
+thus, be able to train a more accurate recommendation model. In addi-
+tion, we ﬁnd that when the number of users is very small, the recom-
+mendation result of the model is very poor. This ﬁnding is reasonable
+because a small number of users restricts the training of an accurate
+recommendation model. When the number of users increases to a certain
+value, the improvement in model performance is not very obvious. When
+the number of users exceeds a certain threshold, the effective information
+gradually decreases, and the model learns only the marginal features of
+the user information, which has little effect on the improvement of model
+performance.
+6. Conclusion
+In this study, we present a privacy-preserving CDR model using a
+decentralized training method that does not disclose user privacy. In
+contrast to traditional methods, in which data are stored centrally, we
+propose a FedCDR framework in which user data are stored locally
+Fig. 3. Impact of hyperparameters λ and δ
+Fig. 4. Impact of the percentage of randomly selected users.
+D. Yan et al. Digital Communications and Networks 8 (2022) 552–560
+559
+
+--- PAGE 9 ---
+instead of uploading to a central server. Speciﬁcally, in the local
+embedding layer, we locally train user embeddings in each user's per-
+sonal devices and optimize them using federated GMF. To further protect
+user privacy, we add Laplace noise to the local parameters to satisfy the
+LDP criterion. In the embedding transformation layer, we employ a more
+ﬂexible multilayer perceptron to learn the associations between user
+embeddings in the source and target domains. In the Prediction Layer, we
+make recommendations for cold-start users in the target domain by
+transferring their embeddings from the source domain to the target
+domain. We conduct massive experiments in three cross-domain sce-
+narios that show the effectiveness of our proposed approach in solving
+CDRs for rating prediction and recommendations for cold-start users.
+Meanwhile, our method achieves a trade-off between effectiveness and
+privacy preservation compared with existing CDR methods.
+In the future, we expect to further explore privacy-preserving ap-
+proaches for CDRs to achieve a better trade-off between accuracy and
+privacy.
+Acknowledgements
+This work was supported by the Key Project of Nature Science
+Research for the Universities of Anhui Province of China
+(No.KJ2020A0657), the National Science Foundation of China
+(No.61872002), and the Key Research and Development Program of
+Anhui Province (No. 202104a05020058).
+References
+[1] F. Ricci, L. Rokach, B. Shapira, Introduction to recommender systems handbook, in:
+Recommender Systems Handbook, Springer, 2011, pp. 1–35.
+[2] P. Nitu, J. Coelho, P. Madiraju, Improvising personalized travel recommendation
+system with recency effects, Big Data Mining and Analytics 4 (3) (2021) 139–154.
+[3] Y. Zhang, C. Yin, Q. Wu, Q. He, H. Zhu, Location-aware deep collaborative ﬁltering
+for service recommendation, IEEE Transactions on Systems, Man, and Cybernetics:
+Systems 51 (6) (2019) 3796–3807.
+[4] Y. Tian, R. Zheng, Z. Liang, S. Li, F.-X. Wu, M. Li, A data-driven clustering
+recommendation method for single-cell rna-sequencing data, Tsinghua Sci. Technol.
+26 (5) (2021) 772–789.
+[5] S. Zhang, H. Liu, J. He, S. Han, X. Du, Deep sequential model for anchor
+recommendation on live streaming platforms, Big Data Mining and Analytics 4 (3)
+(2021) 173–182.
+[6] Y. Jin, W. Guo, Y. Zhang, A time-aware dynamic service quality prediction approach
+for services, Tsinghua Sci. Technol. 25 (2) (2019) 227–238.
+[7] P. Cremonesi, A. Tripodi, R. Turrin, Cross-domain recommender systems, in: 2011
+IEEE 11th International Conference on Data Mining Workshops, IEEE, 2011,
+pp. 496–503.
+[8] M.M. Khan, R. Ibrahim, I. Ghani, Cross domain recommender systems: a systematic
+literature review, ACM Comput. Surv. 50 (3) (2017) 1–34.
+[9] X. Li, G. Cong, X.-L. Li, T.-A.N. Pham, S. Krishnaswamy, Rank-geofm: a ranking
+based geographical factorization method for point of interest recommendation, in:
+Proceedings of the 38th International ACM SIGIR Conference on Research and
+Development in Information Retrieval, 2015, pp. 433–442.
+[10] D. Agarwal, B.-C. Chen, B. Long, Localized factor models for multi-context
+recommendation, in: Proceedings of the 17th ACM SIGKDD International
+Conference on Knowledge Discovery and Data Mining, 2011, pp. 609–617.
+[11] C. Gao, X. Chen, F. Feng, K. Zhao, X. He, Y. Li, D. Jin, Cross-domain
+recommendation without sharing user-relevant data, in: The World Wide Web
+Conference, 2019, pp. 491–502.
+[12] A.P. Singh, G.J. Gordon, Relational learning via collective matrix factorization, in:
+Proceedings of the 14th ACM SIGKDD International Conference on Knowledge
+Discovery and Data Mining, 2008, pp. 650–658.
+[13] Y. Zhang, J. Pan, L. Qi, Q. He, Privacy-preserving quality prediction for edge-based
+iot services, Future Generat. Comput. Syst. 114 (2021) 336–348.
+[14] C. Gao, C. Huang, Y. Yu, H. Wang, Y. Li, D. Jin, Privacy-preserving cross-domain
+location recommendation, Proceedings of the ACM on Interactive, Mobile,
+Wearable and Ubiquitous Technologies 3 (1) (2019) 1–21.
+[15] D. Chai, L. Wang, K. Chen, Q. Yang, Secure federated matrix factorization, IEEE
+Intell. Syst. 36 (5) (2020) 11–20.
+[16] K. Bonawitz, V. Ivanov, B. Kreuter, A. Marcedone, H.B. McMahan, S. Patel,
+D. Ramage, A. Segal, K. Seth, Practical secure aggregation for privacy-preserving
+machine learning, in: Proceedings of the 2017 ACM SIGSAC Conference on
+Computer and Communications Security, 2017, pp. 1175–1191.
+[17] R. C. Geyer, T. Klein, M. Nabi, Differentially Private Federated Learning: A Client
+Level Perspective, arXiv preprint arXiv:1712.07557.
+[18] G. Ateniese, L.V. Mancini, A. Spognardi, A. Villani, D. Vitali, G. Felici, Hacking
+smart machines with smarter ones: how to extract meaningful data from machine
+learning classiﬁers, Int. J. Secur. Network. 10 (3) (2015) 137–150.
+[19] C. Dwork, Differential privacy: a survey of results, in: International Conference on
+Theory and Applications of Models of Computation, Springer, 2008, pp. 1–19.
+[20] B. Li, Q. Yang, X. Xue, Can movies and books collaborate? cross-domain
+collaborative ﬁltering for sparsity reduction, in: Proceedings of the 21st
+International Jont Conference on Artiﬁcal Intelligence, 2009, pp. 2052–2057.
+[21] L. Zhao, S.J. Pan, E.W. Xiang, E. Zhong, Z. Lu, Q. Yang, Active transfer learning for
+cross-system recommendation, in: Twenty-Seventh AAAI Conference on Artiﬁcial
+Intelligence, 2013, pp. 1205–1211.
+[22] L. Hu, J. Cao, G. Xu, L. Cao, Z. Gu, C. Zhu, Personalized recommendation via cross-
+domain triadic factorization, in: Proceedings of the 22nd International Conference
+on World Wide Web, 2013, pp. 595–606.
+[23] J. He, R. Liu, F. Zhuang, F. Lin, C. Niu, Q. He, A general cross-domain
+recommendation framework via bayesian neural network, in: 2018 IEEE
+International Conference on Data Mining, IEEE, 2018, pp. 1001–1006.
+[24] T. Man, H. Shen, X. Jin, X. Cheng, Cross-domain recommendation: an embedding
+and mapping approach, in: Proceedings of the 29th International Jont Conference
+on Artiﬁcal Intelligence, vol. 17, 2017, pp. 2464–2470.
+[25] C. Zhao, C. Li, R. Xiao, H. Deng, A. Sun, Catn: cross-domain recommendation for
+cold-start users via aspect transfer network, in: Proceedings of the 43rd
+International ACM SIGIR Conference on Research and Development in Information
+Retrieval, 2020, pp. 229–238.
+[26] D.W. Ruck, S.K. Rogers, M. Kabrisky, M.E. Oxley, B.W. Suter, The multilayer
+perceptron as an approximation to a bayes optimal discriminant function, IEEE
+Trans. Neural Network. 1 (4) (1990) 296–298.
+[27] Y. Zhang, G. Cui, S. Deng, F. Chen, Y. Wang, Q. He, Efﬁcient query of quality
+correlation for service composition, IEEE Transactions on Services Computing 14
+(3) (2018) 695–709.
+[28] Q. Hou, M. Han, Z. Cai, Survey on data analysis in social media: a practical
+application aspect, Big Data Mining and Analytics 3 (4) (2020) 259–279.
+[29] Y. Khazbak, J. Fan, S. Zhu, G. Cao, Preserving personalized location privacy in ride-
+hailing service, Tsinghua Sci. Technol. 25 (6) (2020) 743–757.
+[30] J. Canny, Collaborative ﬁltering with privacy via factor analysis, in: Proceedings of
+the 25th Annual International ACM SIGIR Conference on Research and
+Development in Information Retrieval, 2002, pp. 238–245.
+[31] F. McSherry, I. Mironov, Differentially private recommender systems: building privacy
+into the netﬂix prize contenders, in: Proceedings of the 15th ACM SIGKDD International
+Conference on Knowledge Discovery and Data Mining, 2009, pp. 627–636.
+[32] B. Liu, D. Kong, L. Cen, N.Z. Gong, H. Jin, H. Xiong, Personalized mobile app
+recommendation: reconciling app functionality and user privacy preference, in:
+Proceedings of the Eighth ACM International Conference on Web Search and Data
+Mining, 2015, pp. 315–324.
+[33] A. Berlioz, A. Friedman, M.A. Kaafar, R. Boreli, S. Berkovsky, Applying differential
+privacy to matrix factorization, in: Proceedings of the 9th ACM Conference on
+Recommender Systems, 2015, pp. 107–114.
+[34] C. Chen, Z. Liu, P. Zhao, J. Zhou, X. Li, Privacy preserving point-of-interest
+recommendation using decentralized matrix factorization, Proc. AAAI Conf. Artif.
+Intell. 32 (2018) 257–264.
+[35] M. Ammad-Ud-Din, E. Ivannikova, S. A. Khan, W. Oyomno, Q. Fu, K. E. Tan, A.
+Flanagan, Federated Collaborative Filtering for Privacy-Preserving Personalized
+Recommendation System, arXiv preprint arXiv:1901.09888.
+[36] I. Heged}us, G. Danner, M. Jelasity, Decentralized Recommendation Based on Matrix
+Factorization: A Comparison of Gossip and Federated Learning, Springer
+International Publishing, 2020, pp. 317–332.
+[37] B. McMahan, E. Moore, D. Ramage, S. Hampson, B.A. y Arcas, Communication-
+efﬁcient learning of deep networks from decentralized data, in: Artiﬁcial
+Intelligence and Statistics, Proceedings of Machine Learning Research, 2017,
+pp. 1273–1282.
+[38] X. Ren, C.-M. Yu, W. Yu, S. Yang, X. Yang, J.A. McCann, S.Y. Philip, High-
+dimensional crowdsourced data publication with local differential privacy, IEEE
+Trans. Inf. Forensics Secur. 13 (9) (2018) 2151–2166.
+[39] R. Sarathy, K. Muralidhar, Some additional insights on applying differential privacy
+for numeric data, in: International Conference on Privacy in Statistical Databases,
+Springer, 2010, pp. 210–219.
+[40] J.C. Duchi, M.I. Jordan, M.J. Wainwright, Local privacy and statistical minimax
+rates, in: 2013 IEEE 54th Annual Symposium on Foundations of Computer Science,
+IEEE, 2013, pp. 429–438.
+[41] Y. Koren, R. Bell, C. Volinsky, Matrix factorization techniques for recommender
+systems, Computer 42 (8) (2009) 30–37.
+[42] S. Rendle, C. Freudenthaler, Z. Gantner, L. Schmidt-Thieme, Bpr: bayesian
+personalized ranking from implicit feedback, in: Proceedings of the Twenty-Fifth
+Conference on Uncertainty in Artiﬁcial Intelligence, 2009, pp. 452–461.
+[43] X. He, L. Liao, H. Zhang, L. Nie, X. Hu, T.-S. Chua, Neural collaborative ﬁltering, in:
+Proceedings of the 26th International Conference on World Wide Web, 2017,
+pp. 173–182.
+[44] D. P. Kingma, J. Ba, Adam: A Method for Stochastic Optimization, arXiv preprint
+arXiv:1412.6980.
+[45] W.-S. Choi, M. Tomei, J.R.S. Vicarte, P.K. Hanumolu, R. Kumar, Guaranteeing local
+differential privacy on ultra-low-power systems, in: 2018 ACM/IEEE 45th Annual
+International Symposium on Computer Architecture, IEEE, 2018, pp. 561–574.
+[46] W. Pan, E. Xiang, N. Liu, Q. Yang, Transfer learning in collaborative ﬁltering for
+sparsity reduction, Proc. AAAI Conf. Artif. Intell. 24 (2010) 230–235.
+[47] X. Glorot, Y. Bengio, Understanding the difﬁculty of training deep feedforward
+neural networks, in: Proceedings of the Thirteenth International Conference on
+Artiﬁcial Intelligence and Statistics, JMLR Workshop and Conference Proceedings,
+2010, pp. 249–256.
+D. Yan et al. Digital Communications and Networks 8 (2022) 552–560
+560
+

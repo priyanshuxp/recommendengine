@@ -1,0 +1,1353 @@
+--- PAGE 1 ---
+A cross-domain recommender system with consistent
+information transfer
+Qian Zhang, Dianshuang Wu, Jie Lu, Feng Liu, Guangquan Zhang ⁎
+Decision Systems and e-Service Intelligence Laboratory, Centre for Artiﬁcial Intelligence, Faculty of Engineering and Information Technology, University of Technology Sydney, Australia
+abstractarticle info
+Article history:
+Received 30 March 2017
+Received in revised form 20 July 2017
+Accepted 4 October 2017
+Available online 6 October 2017
+Recommender systems provide users with personalized online product and service recommendations and are a
+ubiquitous part of today's online entertainment smorgasbord. However, many suffer from cold-start problems
+due to a lack of sufﬁcient preference data, and this is hindering their development. Cross-domain recommender
+systems have been proposed as one possible solution. These systems transfer knowledge from one domain that
+has adequate preference information to another domain that does not. The outlook for cross-domain recommen-
+dation is promising, but existing methods cannot ensure the knowledge extracted from the source domain is con-
+sistent with the target domain, which may impact the accuracy of the recommendations. To address this
+challenging issue, we propose a cross-domain recommender system with consistent information transfer
+(CIT). Knowledge consistency is based on user and item latent groups, and domain adaptation techniques are
+used to map and adjust these groups in both domains to maintain consistency during the transfer learning pro-
+cess. Experiments were conducted on ﬁve real-world datasets in three categories: movies, books, and music. The
+results for nine cross-domain recommendation tasks show that CIT outperforms ﬁve benchmarks and increases
+the accuracy of recommendations in the target domain, especially with sparse data. Practically, our proposed
+method is applied into a telecom product recommender system and a business partner recommender system
+(Smart BizSeeker) to enhance personalized decision making for both businesses and individual customers.
+© 2017 Elsevier B.V. All rights reserved.
+Keywords:
+Recommender systems
+Cross-domain recommender system
+Knowledge transfer
+Collaborative ﬁltering
+1. Introduction
+Recommender systems, which aim to provide users with personal-
+ized services and overcome the information overload problems, have
+been developed for more than twenty years [1]. The mainly used recom-
+mendation techniques are roughly divided into content-based and col-
+laborative ﬁltering-based. Without content restriction, collaborative
+ﬁltering is more widely used in areas where users express their prefer-
+ences by rating items, such as movies, books, and music. Over the last
+two decades, collaborative ﬁltering has been comprehensively explored
+from basic memory-based methods [2] to various model-based
+methods such as matrix factorization [3], probabilistic models [4] and
+deep learning models [5]. However, sparsity, or the cold-start problem,
+remains the most challenging outstanding issue in collaborative ﬁlter-
+ing [6]. If a system fails to provide practical support, new users will
+quickly lose interest and stop using it [7]. To solve the cold-start prob-
+lem, traditional methods aim to ﬁnd additional information, such as so-
+cial network [8],trust[9] or reviews [10] from within the same domain
+to infer user-item relationships. Unfortunately, additional information
+is not often available.
+However, where there is insufﬁcient data in one domain, such as
+movies, but relatively rich data in another domain, such as books. Trans-
+fer learning can be used to overcome cold-start problems if the two do-
+mains are either explicitly or implicitly related [11]. Moreover, transfer
+learning and collaborative ﬁltering can be combined to extract knowl-
+edge from a source domain with sufﬁcient data to increase recommen-
+dation accuracy in a target domain. In this way, a newly launched
+recommender system in one domain is able to beneﬁt from a mature
+recommender system in another domain. Such systems are known as
+a cross-domain recommender system (CDRS) [12]. Because of advan-
+tages of collaborative ﬁltering, such as its high efﬁciency and its lack of
+content restrictions, CDRSs provide relatively high-quality recommen-
+dation together with the ability to deal with cold start problems.
+CDRSs aim to use information from an alternative source domain in
+the target domain where sufﬁcient preference data is unavailable.
+CDRSs are developed into two directions. One collectively uses prefer-
+ence data from both domains, while the other tries to connect the do-
+mains through other information, such as the users' social relations
+[13] or the items' attributes [14]. Our research focuses solely on prefer-
+ence data since it is not restricted by other information and universally
+applicable. CDRSs based on preference data can be generally divided
+into two classes. The ﬁrst class deals with situations where users and
+Decision Support Systems 104 (2017) 49–63
+⁎ Corresponding author.
+E-mail addresses: qian.zhang-11@student.uts.edu.au (Q. Zhang),
+dianshuang.wu@uts.edu.au (D. Wu), jie.lu@uts.edu.au (J. Lu),
+feng.liu-2@student.uts.edu.au (F. Liu), guangquan.zhang@uts.edu.au (G. Zhang).
+https://doi.org/10.1016/j.dss.2017.10.002
+0167-9236/© 2017 Elsevier B.V. All rights reserved.
+Contents lists available at ScienceDirect
+Decision Support Systems
+journal homepage: www.elsevier.com/locate/dss
+
+--- PAGE 2 ---
+items in the source domain are either totally or partially mapped to
+those in the target domain [15–17]. However, these methods cannot
+use data without corresponding users or items in the target domain.
+The second class deals with situations where there are no intersections
+between the two domains [18,19]. This scenario is more widely seen in
+real-world applications. Sharing user ID from different data source is al-
+most impossible due to conﬁdential user information. Our research falls
+into the scope of CDRS handling preference data without intersections
+between two domains.
+Existing CDRS methods for preference data without intersections be-
+tween two domains use shared information of users and items despite a
+lack of direct corresponding between domains. For example, a group of
+well-clustered users implies similar preference information, and a
+group of well-clustered items implies similar content information.
+From such groups, a user group to item group rating pattern, deﬁned
+as group-level knowledge, can be extracted and shared as a compressed
+form of the original user-item rating matrix. These methods partly alle-
+viate the sparsity problem and increase the prediction accuracy of rec-
+ommender systems in target domain. However, none positively
+transfer knowledge to the target domain in a stable manner, which re-
+duces the accuracy of the recommendations when there is shift be-
+tween domains. Some methods are prone to failure because they use
+the group-level knowledge matrix directly without ensuring the consis-
+tency of the user/item group information is maintained during transfer.
+Without collectively clustering or adjusting the group-level knowledge,
+it usually diverges between domains. Obviously, integrating inconsis-
+tent knowledge into the target domain causes harm, rather than helping
+the recommender system. By ensuring the consistency of the knowl-
+edge transferred between the domains, we aim to increase the
+prediction accuracy of CDRSs and overcome some general problems as-
+sociated with domain shift in real-world decision-making applications.
+In this paper, we investigate how to effectively transfer knowledge
+from the source rating matrix to help increase the prediction accuracy
+of the recommender system on the target rating matrix. To avoid diver-
+gence caused by domains, group level knowledge is extracted on the
+basis of consistent user/item group information. That is, user/item infor-
+mation should be consistent in each corresponding group from source
+and target domain. A domain adaptation technique regulates user/
+item group information in both domains. Then group-level knowledge
+is learned to maximize the overall level of ﬁtting in both domains.
+Thus, a cross-domain recommender system with consistent information
+transfer (CIT) is proposed as a knowledge transfer method. The main
+contributions of this paper are:
+(1). A deﬁnition for “consistent knowledge” to answer the essential
+question of “what to transfer” in CDRSs. We argue that informa-
+tion should be consistent for each user and item group so that
+group-level knowledge can be shared. In this way, the require-
+ment for when group-level knowledge can be transferred is ad-
+dressed, which has not been considered by previous CDRSs.
+(2). A domain adaptation method that matches and adjusts user and
+item latent groups to maintain the consistency of group informa-
+tion. The group-level knowledge learned on this basis represents
+the shared characteristics of both domains, which can help to en-
+sure positive transfer between the domains.
+(3). An adaptive knowledge transfer method for CDRSs, called CIT.
+This method lessens the reduction in accuracy caused by insufﬁ-
+cient data in the target domain. It improves the performance of
+immature recommender systems by transferring knowledge
+from another related but different domain.
+The remainder of the paper is organized as follows. Section 2 con-
+tains a review of work related to CDRSs. Section 3 formally deﬁnes the
+problem solved. In Section 4, we present our CIT method in three
+parts: an overview, the steps, and the conceptual framework of the
+cross-domain recommender system. Section 5 presents the empirical
+experiments on ﬁve real-world datasets spanning three categories of
+data. The results for nine tasks in terms of three data sparsity ratios
+sh
+ow that our method is better than ﬁve existing non-transfer and
+cross-domain methods. Finally, the discussion, conclusion and direc-
+tions for future study are provided in Section 6. Guidelines for recom-
+mender system developers along with a discussion on the potential
+industry applications of the proposed method are included.
+2. Related work
+In this section, related works about CDRSs are reviewed.
+As mentioned in Introduction, two different types of CDRSs have
+been developed. Some methods that connect two domains through
+other information rather than preference data are as follows: FUSE
+[13] integrates social information with preference data by sharing im-
+plicit cluster-level tensers from multiple domains. Collective matrix fac-
+torization (CMF) [14] factorizes the source rating matrix and the target
+rating matrix concurrently by sharing parameters when the user or item
+is found in both domains. This method is especially suitable with item
+attribute information or information contributed by users.
+On the other hand, CDRSs based on preference data can be designed in
+various ways according to the overlap of users and item, the form the data
+takes, or the tasks the system needs to handle. Methods dealing with data
+where user/item partially or fully corresponds in both domains usually
+collectively factorize two matrixes in each domain by sharing part of the
+factorization parameters. Cross-domain triadic factorization (CDTF) [17]
+models the relation of a user-item-domain to extract the interactions of
+items in different domains. Clustering-based matrix factorization
+(CBMF) [15] subsequently tried to improve CDTF by utilizing information
+from unobserved ratings at a cluster level. These two methods work well
+in situations where users have ratings in multiple domains with different
+sparsity, i.e., where the user information fully overlaps. A large e-
+commerce website housing various products or services is a good exam-
+ple. Rating over site-time (ROST) [20] is similar to the two methods above,
+but it also considers the user-interest drift in different time-windows. In
+this situation, users/items are partly or fully overlapped. Transfer by col-
+lective factorization (TCF) [16] explores how to use implicit binary prefer-
+ence data in the source domain to assist recommendations in the target
+domain with explicit rating data. Since the data in both domains are het-
+erogeneous, it requires that users and items in the source and target rat-
+ing matrixes have one-to-one mappings. All these methods above have
+their own application scenarios, but they cannot be used when data
+from two domains have non-overlapped users/items.
+Methods that handle two domains with no intersections of users/
+items usually transfer knowledge between the domains on a group
+level. Codebook transfer (CBT) [18] extracts knowledge from the source
+rating matrix as a ‘codebook’. In this method, the source rating matrix
+must be full; hence, it is ﬁlled with the mean ratings of each user. The
+rating matrix generative model (RMGM) [19] was extended from CBT.
+It avoids the full matrix limitation by relaxing the hard membership
+constraint on user/item groups. Our research falls within the scope of
+methods without any user/item overlap. However, a speciﬁcdeﬁnition
+of “consistent knowledge” is not given in the existing literature. By de-
+fault, two rating matrixes are taken from source and target domains
+and factorized to acquire the shared knowledge. But in our proposed
+CIT, we deﬁned how two rating matrixes are consistently tri-
+factorized and how consistent knowledge can be extracted, which
+helps to improve the recommendation performance in the target do-
+main. This makes our method different from previous works. The relat-
+ed works in this section are summarized in Table 1.
+3. Problem formulation and motivation
+In this section, a factorization view of the recommender system in
+one domain is given to clearly describe the problem setting. The
+50 Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 3 ---
+problem under study in this paper is then formally described. Finally,
+the motivation of this research is given as an example.
+3.1. Recommendation task based on tri-factorization in one domain
+In a single domain, suppose there are M users and N items. The rela-
+tionship between the users and the items is represented by the user-
+item rating matrix X ∈ ℝM×N (bold letters represent a matrix). Any rat-
+ing rij in X is subject to rij ∈ {1,2,3,4,5,?} (“?” denotes a missing value).
+To construct the group-level knowledge matrix, users and items are
+clustered. The rating matrix X can be factorized into three matrixes
+[21]: X = USVT,whereU ∈ ℝM×K is the user-group membership matrix,
+V ∈ ℝN × L is the item-group membership matrix, and S ∈ ℝK × L is the
+group-level knowledge matrix. Each row of U and V contains the mem-
+berships of the user/item entity for all groups. S is the rating pattern of
+each user group to each item group.
+The recommendation task requires the prediction of user ratings for
+items where the rating values are not known. To calculate the missing
+values, the user-item rating matrix is reconstructed through ^X ¼ USV T .
+Tri-factorization of X minimizes the loss function L(X,USVT), which mea-
+sures the error of prediction. Since X is usually sparse, the loss function is
+in a weighted form as follows:
+L X; USV T
+/C16/C17
+¼ W⊙ X−USV T
+/C16/C17/C13/C13/C13 /C13/C13/C13 F ð1Þ
+where ⊙ denotes the element-wise product of matrixes, and W is the in-
+dicator matrix representing whether the rating in X is observed or not.
+Thus, in single-domain recommendation, Θ={U,S,V} are the parameters
+the recommender system uses to predict the ratings and provide a recom-
+mendation. The tri-factorization is
+min L X; USV T
+/C16/C17
+s:t:U N0; S N0; V N0
+3.2. Cross-domain transfer learning recommender system
+As mentioned in the Introduction, users and items are usually denot-
+ed by de-identiﬁed user and item IDs, it is often difﬁcult to ﬁnd an ex-
+plicit correlation between the two domains. In this problem setting,
+the users/items have no correspondence across the domains and are
+treated as completely different users/items. We assume that explicit rat-
+ing data are available for both the source and target domains. Formally,
+the problem is deﬁned as:
+3.2.1. Deﬁnition 1 (cross-domain transfer learning recommender system)
+Given a source rating matrix Xs ∈ ℝMs ×N s and a target rating matrix
+Xt ∈ ℝMt × N t, a cross-domain transfer learning recommender system
+aims to help recommendation tasks in the target domain predict the rat-
+ing ^Xt ¼ Ut St VT t using knowledge in the source rating matrix Xs and
+Θs ={Us, Ss, Vs}, where Ps ∩ Pt = ∅ and Qs ∩ Qt = ∅. Ps and Qs represent
+the user set and item set in the source domain, while Pt and Qt represent
+the user set and item set in the target domain.
+3.3. Motivation for developing CIT
+A CDRS for movies serves as a good example for describing this prob-
+lem. Consider three movie rating websites. Two sites focus on classic
+movies (the source domain and target domain 1); the other only con-
+tains second-rate movies (target domain 2). Fig. 1 illustrates three
+scenarios.
+3.3.1. Scenario 1
+Users 1–4inFig. 1 (a)andusers7–10 in Fig. 1 (b). Although the cho-
+sen movies have different origins, all the movie subsets from the source
+domain and target domain 1 are quite similar. Users 1–4 in the source
+domain and users 7–10 in the target domain 1 also have similar movie
+preferences; hence, the user and item groups contain similar informa-
+tion in the source and target domains. In this ﬁrst scenario, using the
+group-level knowledge directly in the target domain is effective even
+though there is no group-matching module.
+3.3.2. Scenario 2
+Users 5, 6 in Fig. 1 (a) and users 11, 12 in Fig. 1 (b). UG6 in target do-
+main 1 has completely different information to UG3 in the source do-
+main. Because the group-level knowledge is inconsistent (here, due to
+the user preference information), directly transferring that knowledge
+from source domain to target domain will impair the performance of
+the CDRS.
+3.3.3. Scenario 3
+Users 1–6inFig. 1 (a) and users 13–18 in Fig. 1 (c). As in scenario 2,
+UGs 7–9 have completely different group information from UGs 1–3in
+the source domain, as is the case with IG 1–3 and IG 7–9. Here, both
+the user preference information and the item content information are
+inconsistent. As a result, using knowledge extracted from the source do-
+main in target domain 2 may produce even poorer recommendations
+than from a recommender system that was built solely from target do-
+main 2.
+These scenarios reﬂect the knowledge inconsistency problem that
+existing CDRSs are unable to deal with. Using knowledge from another
+domain without mapping and adjustment only helps to produce a more
+accurate prediction if there is no signiﬁcant divergence between the
+source domain and target domain. The CIT method, described in the fol-
+lowing section, helps to solve the problem.
+Table 1
+Summary of related works.
+User/item overlap Data Tasks
+Full overlap Partly overlap Non-overlap Preference data only Other data needed Two domains Multi-domain
+Heterogeneous Homogeneous
+FUSE [13] ×××
+CMF [14] × ××
+CBMF [15] ×××
+CDTF [17] ×× ×
+TCF [16] ×× ×
+CBT [18] ×× ×
+RMGM [19] ×× ×
+ROST [20] × ××
+Our CIT × × ×
+51Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 4 ---
+4. A cross-domain recommender system with consistent informa-
+tion transfer
+This section introduces our CIT method beginning with an overview
+of the entire procedure. Each of the ﬁve steps of the method is then pre-
+sented in detail followed by the system architecture to support
+decision-making for individuals and businesses.
+4.1. CIT method overview
+The proposed CIT method uses a domain adaptation technique to en-
+sure that knowledge extracted from the source domain is consistent
+with the target domain and that knowledge transfer is positive. The
+procedure consists of ﬁve steps, as shown in Fig. 2. 1). Users/items
+from the source and target domains are clustered separately into
+groups. 2). Domain adaptation techniques are used to generate consis-
+tent user/item latent groups in the source and target domains. 3). Con-
+sistent knowledge is extracted from the latent groups. 4). Group
+representations in the target domain are adjusted to retain their
+domain-speciﬁc characteristics. 5). A recommender system for the tar-
+get domain is built. We use a speciﬁc algorithm for each step, but
+other clustering or domain adaptation algorithms could be substituted.
+4.2. CIT method
+Our proposed CIT method consists of ﬁve steps.
+Fig. 1. An example for CDRS. (a)–(c) Recommender systems for a source domain, target domain 1 and target domain 2. The left side shows the schematic rating matrixes; the right side
+shows the group-level knowledge matrixes. These represent possible groups of users and items from the left-side rating matrixes. The possible user/item group semantic meanings are
+annotated as UG - user group and IG - item group.
+52 Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 5 ---
+4.2.1. Step 1: clustering of users and items in both domains
+This step clusters users and items into groups. Clustering users and
+items appropriately is a crucial issue. Intuitively, users may have various
+preferences and items may have diverse content. Therefore, it is usually
+more appropriate to allow both users and items to fall into multiple
+groups with different memberships. Thus, in this paper, a ﬂexible mix-
+ture model (FMM) [22] is used to cluster the users and items separately.
+The same clustering procedure is used for both the source domain and
+the target domain; however, for simplicity, we have only provided the
+description for one domain.
+Suppose users are clustered into K user groups {Zu (1), …, Zu (K)}, while
+items are clustered into L item groups {Zv (1), …, Zv (L)}. Zu and Zv are two la-
+tent variables that denote the user and item groups respectively.
+P(Zu | u) is the conditional probability of a user belonging to a user
+group, denoting the group membership of the user; P(Zv | v) is the con-
+ditional probability of an item belonging to an item group, denoting
+its group membership. Each user group has a rating preference for
+each item group. r is the variable representing the preference of user
+groups to item groups. P(r | Zu, Zv) is the conditional probability of r
+given user group Zu and item group Zv. The rating for a coupled user-
+item pair is:
+Ru; vðÞ¼∑r r∑Zu ;Zv PrjZu; ZvðÞPZujuðÞPZvjvðÞ ð2Þ
+Eq. (2) can be rewritten into matrix form:
+X ¼ USVT ð3Þ
+where U ∈ ℝM×K and V ∈ ℝN×L are the user and item group membership
+matrix. Uij represents the membership of user ui forusergroupZu (j). Ui∗ is
+the ith row of matrix U representing membership of user ui to each
+group. U∗j is the jth column of matrix U representing the membership
+of each user to user group Zu (j). The same goes for items. S ∈ ℝK×L is the
+group-level knowledge matrix. Sij represents the preference of user
+group Zu (i) for item group Zv (j).
+After clustering, the user group and item group membership matrix-
+es Us (0), Vs (0) are acquired for the source domain and Ut (0),Vt (0) for the tar-
+get domain.
+U 0ðÞ s ¼ PZus jusðÞ; V 0ðÞ s ¼ PZvs jvsðÞ ð4Þ
+U 0ðÞ t ¼ PZut jutðÞ; V 0ðÞ t ¼ PZvt jvtðÞ ð5Þ
+where PðZujuÞ¼ PðujZu ÞPðZu ÞX
+Zu
+PðujZuÞPðZuÞ and PðZvjvÞ¼ PðvjZv ÞPðZv ÞX
+Zv
+PðvjZvÞPðZvÞ.Five
+parameters P(u| Zu), P(v| Zv), P(r| Zu,Zv), P(Zu)andP(Zv) are learnt from
+the FMM (for details, see [22]).
+4.2.2. Step 2: domain adaptation of the user and item groups
+This step ensures information consistency between the user/item
+group membership matrixes of two domains. The original user group
+membership matrixes Us (0), Ut (0) and item group membership matrixes
+Vs (0), Vt (0) from the source and target domains are used as the starting
+point.
+In one domain (say, the source domain), each column Us ∗ j (0) repre-
+sents the memberships of all users in a user group j. Thus, it is reason-
+able to use the marginal probability distribution of column Us ∗ j (0) to
+represent the characteristics of the user group information from user
+group j. This is also applied to the other three matrixes Vs (0), Ut (0), Vt (0).
+The disparity of the marginal probability distributions of user/item
+group membership matrixes in both domains is used to measure the di-
+vergence of the user/item group information. If the marginal probability
+distributions of the memberships of the two user/item groups are the
+same, these two user/item groups are regarded as having the same
+characteristics and the same physical meanings – information in the
+two user/item groups is consistent. This provides a method to measure
+the similarity between latent user/item groups in both domains. Ac-
+cording to the basic assumption of recommender systems, i.e., “similar
+users like similar items”, the preferences of similar user groups to simi-
+lar item groups can be shared. Therefore, if the user/item group infor-
+mation of two domains is consistent, this group-level knowledge can
+be shared by both domains. The following formal deﬁnition of consis-
+tent user/item information and consistent knowledge determines
+which knowledge is transferrable.
+4.2.2.1. Deﬁnition 2 (information-consistent tri-factorization). Given a
+source rating matrix Xs ∈ ℝMs ×N s and a target rating matrix, Xt ∈ ℝMt ×N t,
+Xs and Xt can be factorized based on nonnegative tri-factorization:
+Xs ¼ U 0ðÞ s S 0ðÞ s V 0ðÞ s
+/C16/C17T
+ð6Þ
+Xt ¼ U 0ðÞ t S 0ðÞ t V 0ðÞ t
+/C16/C17T
+ð7Þ
+If both tri-factorizations satisfy the following equations, then they
+are information-consistent tri-factorizations.
+P U 0ðÞ s
+/C16/C17
+¼ P U 0ðÞ t
+/C16/C17
+ð8Þ
+P V 0ðÞ s
+/C16/C17
+¼ P V 0ðÞ t
+/C16/C17
+ð9Þ
+where P(Us (0))andP(Vs (0)) represent the marginal probability distribu-
+tions of Us (0) and Vs (0), respectively. We say that the user group informa-
+tion from Us (0) and Ut (0) is consistent, and the item group information
+from Vs (0) and Vt (0) is consistent. That is, the user/item groups from
+Fig. 2. The CIT method procedure. Note: the notations in the ﬁgure correspond to the
+equations that follow in this section.
+53Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 6 ---
+source and target domains are consistent. Ss (0) is the “consistent knowl-
+edge” of the two matrixes Xs and Xt.
+According to this deﬁnition, if the marginal probability distribu-
+tions of user/item groups from source and target domains are the
+same, the group-level knowledge matrix can be shared, so that the
+consistent knowledge Ss (0) can be directly used for the target rating
+matrix (let St (0) = Ss (0)). If the marginal probability distributions of
+the user/item group membership matrixes in both domains are not
+the same, we need to ﬁnd other tri-factorization results that satisfy
+the conditions in Deﬁnition 2. Looking for a solution by trying differ-
+ent kinds of existing matrix factorization techniques is unattainable
+and time-consuming. Instead, we seek the solution by aligning con-
+sistent latent user groups and item groups through domain adapta-
+tion techniques. By adjusting the marginal probability distributions
+of user and item groups from the source and target domains compar-
+atively, the similarities between the latent user and item groups are
+maximized. Consistent knowledge can then be extracted from the
+source rating matrix which can be directly used to help predict rat-
+ings in the target rating matrix.
+To align consistent latent user and item groups, we need to ﬁnd a
+projection to adjust the user/item group information of both rating ma-
+trixes so that the following equations are achieved:
+P Ψs U 0ðÞ s ; U 0ðÞ t
+/C16/C17/C16/C17
+¼ P Ψt U 0ðÞ s ; U 0ðÞ t
+/C16/C17/C16/C17
+ð10Þ
+P Φs V 0ðÞ s ; V 0ðÞ t
+/C16/C17/C16/C17
+¼ P Φt V 0ðÞ s ; V 0ðÞ t
+/C16/C17/C16/C17
+ð11Þ
+It is apparent that Ψs,Ψt,Φs and Φt are the keys to ensuring that the
+latent groups remain consistent in both domains. We need to ﬁnd maps
+that can force different distributions to become the same after mapping.
+A geodesic ﬂow kernel (GFK) [23] is a domain adaptation strategy for
+learning robust features that is ﬂexible against mismatch across do-
+mains and can be used to ﬁnd a space for data in two domains to project
+into, so that the data distributions of the two domains in the projected
+space are similar. After projecting a GFK, a new representation is learned
+that satisﬁes the condition in Deﬁnition 2. Thus, we use a GFK to map
+Us (0), Ut (0), Vs (0) andVt (0) to Us (1), Ut (1), Vs (1) and Vt (1). Based on the details of
+GFK, Ψs, Ψt, Φs,andΦt can be written as follows:
+Ψs U 0ðÞ s ; U 0ðÞ t
+/C16/C17
+¼ ΨG U 0ðÞ s ; U 0ðÞ t
+/C16/C17
+/C2 f zs U 0ðÞ s
+/C16/C17
+ð12Þ
+Ψt U 0ðÞ s ; U 0ðÞ t
+/C16/C17
+¼ ΨG U 0ðÞ s ; U 0ðÞ t
+/C16/C17
+/C2 f zs U 0ðÞ t
+/C16/C17
+ð13Þ
+Φs V 0ðÞ s ; V 0ðÞ t
+/C16/C17
+¼ ΦG V 0ðÞ s ; V 0ðÞ t
+/C16/C17
+/C2 f zs V 0ðÞ s
+/C16/C17
+ð14Þ
+Φt V 0ðÞ s ; V 0ðÞ t
+/C16/C17
+¼ ΦG V 0ðÞ s ; V 0ðÞ t
+/C16/C17
+/C2 f zs V 0ðÞ t
+/C16/C17
+ð15Þ
+where ΨG(Us (0), Ut (0))andΦG(Vs (0), Vt (0)) are the operators of the GFK
+method and fzs(·) is the function of Z-score. More details on ΨG(Us (0),-
+Ut (0))andΦG(Vs (0), Vt (0)) can be found in Appendix A.
+Then, the adapted latent user groups of the two rating matrixes can
+be obtained, which are expressed as
+U 1ðÞ s ¼ Ψs U 0ðÞ s ; U 0ðÞ t
+/C16/C17
+ð16Þ
+U 1ðÞ t ¼ Ψt U 0ðÞ s ; U 0ðÞ t
+/C16/C17
+ð17Þ
+The same goes for the item groups: Vs (1) = Φs(Vs (0), Vt (0)), Vt (1) =
+Φt(Vs (0), Vt (0)). Us (1),Ut (1) are user group membership matrixes uniﬁed to
+the same domain-invariant feature space for the source and target do-
+mains, while Vs (1) and Vt (1) are uniﬁed item group membership matrixes.
+Here, an example best illustrates the domain adaptation process of
+the user and item group information. Consider a source domain and a
+target domain that both have 1000 non-overlapped users. In each do-
+main, the users are clustered into six user groups, with inconsistent
+user group information between the source and target domains. The
+probability distributions of the ﬁrst user group (the ﬁrst column of
+Us (0) and Ut (0))isshowninFig. 3 (a); each is quite different. To force con-
+sistency, the information for every user group in each domain is adjust-
+ed, after which the user group information of the adapted matrixes
+Us (1) and Ut (1) is almost the same, as shown in Fig. 3 (b).
+4.2.3. Step 3: consistent knowledge extraction
+After the domain adaptation, Us (1), Ut (1) are consistent, and Vs (1), Vt (1)
+are consistent. Once we have obtained consistent group representations
+that are meaningful across both rating matrixes, the model trained on
+the source rating matrix and the target rating matrix can be brought to-
+gether. On this basis, the recommender systems learned from the source
+and target domains will share the same group-level knowledge matrix
+S.
+Consistent knowledge S is obtained by maximizing the approxima-
+tion of the available data in both the source rating matrix and the target
+rating matrix by approximating Xs ≈ Us (1)S(Vs (1))T together with Xt ≈ -
+Ut (1)S(Vt (1))T. To qualify the approximation, one useful and simple mea-
+sure is to use a Frobenius norm between the original rating matrix
+and the approximation. We have the following cost function:
+Js SðÞ¼ 1 MsNs Ws⊙ Xs−U 1ðÞ s SV1ðÞ s /C16/C17T/C18/C19/C13/C13/C13/C13 /C13/C13/C13/C13 F
+þ 1 Mt Nt Wt ⊙ Xt −U 1ðÞ t SV1ðÞ t /C16/C17T/C18/C19/C13/C13/C13/C13 /C13/C13/C13/C13 F þ 1 2KL λ SkkF ð18Þ
+where Ws is a binary weighting matrix for Xs,[Ws]ij =1, if [Xs]ij ≠ 0and
+[Ws]ij = 0, otherwise. The same applies to Wt for Xt. ⨀ is an entry-wise
+product, λ is the parameter for regularization.
+Since the physical meaning of S is the preference that the user
+groups give to the item groups, it should be in range of (0, 5]. Regulari-
+zation to constrain the range of S is added to the cost function. Finally,
+consistent knowledge is learned through the following optimization
+problem:
+min Js SðÞ
+s:t:S N0
+Gradient descent is a general algorithm for optimization,
+which leads to the update rule: sab ←sab þ ηab ∂ Js ∂Sab . For this problem,
+we need to constrain the non-negativity of S. The partial derivative of
+the cost function has a special form, so we can use tricks to set the
+learning rate ηab ¼ ðSÞab
+/C14
+ðAþBþ λS 2KLÞab to guarantee that S is nonnegative,
+where A ¼ 1 Ms Ns ðUð1Þ s Þ T ðWs⊙ðUð1Þ s SðVð1Þ s Þ T ÞÞVð1Þ s , B ¼ 1 Mt Nt ðUð1Þ t Þ T ðWt ⊙ðUð1Þ t S
+ðVð1Þ t Þ T ÞÞVð1Þ t . The objective function is non-increasing under the follow-
+ing update rule:
+sab ←sab
+1
+Ms Ns U 1ðÞ s
+/C16/C17T
+XsV 1ðÞ s þ 1 Mt Nt U 1ðÞ t
+/C16/C17T
+Xt V 1ðÞ t
+/C18/C19
+ab
+A þ B þ λS 2KL /C0/C1 ab ð19Þ
+The learning process is summarized in Algorithm 1.
+54 Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 7 ---
+Algorithm 1. Consistent knowledge extraction. 4.2.4. Step 4: group representation regulation
+The domain adaptation technique GFK is designed for unsupervised
+transfer learning where no label is available in the target domain. In this
+problem setting, some domain-speciﬁc characteristics are embedded in
+the small amount of available data in the target rating matrix. To reveal
+these idiosyncrasies of the target domain, we amend the group repre-
+sentations of the target rating matrix to make the model ﬁt better to
+the task in target rating matrix. It is imperative that we ﬁnd maps fu :-
+Ut (1) ↦ℝMt × K and fv : Vt (1) ↦ℝNt × L to make Ut (1) and Vt (1) more suitable
+for the target rating matrix. At the same time, the adjustment should
+not impair the consistency of user groups and item groups between
+two domains. According to Deﬁnition 2, fu and fv should satisfy the fol-
+lowing equation:
+P S f u U 1ðÞ t
+/C16/C17
+; f v V 1ðÞ t
+/C16/C17/C12/C12/C12 /C16/C17 ¼ P SU1ðÞ t ; V 1ðÞ t /C12/C12/C12 /C16/C17 ð20Þ
+Eq. (20) ensures that the probability of each element in S will not
+change after mapping Ut (1) and Vt (1) using fu and fv. Here, we choose
+Fig. 4. Conceptual framework of a cross-domain recommender system.
+Fig. 3. An example of user group information adjustment in two domains. Note: (a) marginal probability distribution of the ﬁrst column in Us (0) and Ut (0), (b) marginal probability
+distribution of the ﬁrst column in Us (1) andUt (1).
+55Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 8 ---
+fu(Ut (1))=Ut (1)u and fv(Vt (1))=Vt (1)v, where u ≥ 0 and v ≥ 0. These two
+maps satisfy Eq. (20). For further details of why fu and fv are chosen
+like this, see Appendix B.
+Learning fu and fv is an optimization problem. The cost function is:
+Jr u; vðÞ¼ Wt ⊙ Xt −U 1ðÞ t uS V 1ðÞ t v /C16/C17T/C18/C19/C13/C13/C13/C13 /C13/C13/C13/C13
+F
+ð21Þ
+The tuning factors can be learned through optimizing
+min Jr u; vðÞ
+s:t:u≥0; v ≥0
+Similarly, the cost function is non-increasing under the following
+update rules:
+uab←uab
+U 1ðÞ t
+/C16/C17T
+Xt V 1ðÞ t vST
+/C18/C19
+ab
+U 1ðÞ t
+/C16/C17T
+Wt ⊙ U 1ðÞ t uS V 1ðÞ t v /C16/C17T/C18/C19/C18/C19 V 1ðÞ t vST /C18/C19
+ab
+ð22Þ
+vcd ←vcd
+V 1ðÞ t
+/C16/C17T
+XT t U 1ðÞ t vS
+/C18/C19
+cd
+V 1ðÞ t
+/C16/C17T
+WT t ⊙ V 1ðÞ t vST uT U 1ðÞ t
+/C16/C17T/C18/C19/C18/C19
+U 1ðÞ t vS
+/C18/C19
+cd
+ð23Þ
+Finally, the optimization problem is solved by alternatively estimat-
+ing u,v.Howu,v is learned is summarized in Algorithm 2.
+Algorithm 2. Group representation regulation.
+4.2.5. Step 5: recommendation in target domain
+The recommendation in target domain is given by Eq. (24).
+^Xt ¼ U 1ðÞ t u /C16/C17 SV1ðÞ t v /C16/C17T
+U 1ðÞ t ¼ ΨG U 0ðÞ s ; U 0ðÞ t
+/C16/C17
+/C2 f zs U 0ðÞ t
+/C16/C17
+V 1ðÞ t ¼ ΦG V 0ðÞ s ; V 0ðÞ t
+/C16/C17
+/C2 f zs V 0ðÞ t
+/C16/C17
+8
+>>>><
+>>>>: ð24Þ
+where ^Xt is the reconstructed user-item rating matrix for prediction, u, v
+are user and item tuning factors for target domain, S is the consistent
+knowledge, Us (0) and Ut (0) are user group membership matrixes, and
+Vs (0) and Vt (0) are item group membership matrixes for the source do-
+main and the target domain before domain adaptation. Ut (1) and Vt (1)
+are user and item group membership matrixes for the target domain
+after domain adaptation. ΨG(·) and ΦG(·) are GFK operators to map
+group membership matrixes to a domain-invariant feature space, and
+fzs(·) is the Z-score function.
+4.3. Architecture of a cross-domain recommender system
+In the proposed CIT method, group-level knowledge from a source
+domain and a target domain can be combined and augmented com-
+pared with what can be acquired independently from only the target
+domain. In this section, we introduce how to use the proposed CIT
+method when developing a recommender system to support decision
+making for businesses and individual customers.
+A conceptual framework for a cross-domain recommender system
+that applies the proposed method is shown in Fig. 4.Whenbusinesses
+launch a new product or service, a sufﬁcient amount of data has not al-
+ways been collected to populate the target domain. It is often easier to
+acquire data from another mature service – the source domain. Accord-
+ingly, a cross-domain recommendation engine can be built, based on
+our method, to provide better predictions of a user's preferences for
+items. This assists decision making for both businesses and individual
+customers.
+Table 3
+Description of data subsets in three categories.
+Data_type Data_name Data_source Domain Sparsity Average
+Movie movie_s1 Movielens20M Source 2.00% 3.66
+movie_s2 Movielens20M Source 2.00% 2.63
+movie_t1 Netﬂix Target 0.50% 2.68
+movie_t2 Netﬂix Target 1.00% 2.67
+movie_t3 Netﬂix Target 1.50% 2.67
+Book book_s1 LibraryThing Source 2.00% 4.02
+book_s2 LibraryThing Source 2.00% 3.72
+book_t1 Amazon Target 0.50% 3.52
+book_t2 Amazon Target 0.75% 3.53
+book_t3 Amazon Target 0.94% 3.53
+Music music_s1 YahooMusic_1 Source 2.00% 4.13
+music_s2 YahooMusic_1 Source 2.00% 2.73
+music_t1 YahooMusic_2 Target 0.50% 2.26
+music_t2 YahooMusic_2 Target 1.00% 2.26
+music_t3 YahooMusic_2 Target 1.50% 2.25
+Table 2
+Statistical information on the original datasets.
+Movielens 20M Netﬂix LibraryThing Amazon Book YahooMusic_1 YahooMusic_2
+#User 138,493 480,189 7279 8,026,324 200,000 200,000
+#Item 26,744 17,770 37,232 2,330,066 136,736 136,736
+#Rating 20,000,263 100,480,507 749,401 22,507,155 78,344,627 78,742,463
+Sparsity 0.54% 1.18% 0.28% 0.0001% 0.29% 0.29%
+Range 0.5–51–5 0.5–51–51–51–5
+Average 3.5255 3.6043 3.8709 4.2958 3.1613 3.1634
+STD 1.0520 1.0852 0.9387 1.1115 1.5991 1.6046
+56 Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 9 ---
+For businesses, the CDRS could be used to support product develop-
+ment and marketing decisions. For example, businesses could predict
+user preferences for more accurate cross-selling or identify potential
+user groups to market speciﬁc products to. They could also develop
+product bundles based on user preference prediction. For individual
+customers, our proposed CDRS could be used to facilitate targeted prod-
+uct searches. By ranking products according to predicted preference,
+customers may be able to locate the most desirable products more
+quickly and effectively.
+5. Experiments and analysis
+Our empirical experiments are presented in this section. First, the
+datasets and evaluation metrics are introduced, followed by the
+experimental settings and the baseline methods. The results of the ex-
+periments are presented along with an analysis of the parameters.
+5.1. Dataset and evaluation metrics
+In testing the CIT method, it was important to choose data from dif-
+ferent but similar domains. Previous research has considered movies,
+books, and music as appropriate categories for CDRS experiment tests.
+For a fair comparison, we have chosen the same categories and many
+of the same datasets for our experiments. Our tests comprise nine
+cross-domain recommendation tasks, including movie-to-movie and
+book-to-movie recommendations, common in prior research, as well
+as some new tasks extending to the music category that are less com-
+monly tested. The baseline methods include three non-transfer
+methods and two cross-domain methods. Five real-world datasets
+Table 5
+Prediction performance on a book target domain.
+Method Source data MAE RMSE
+Sparsity Sparsity
+0.50% 0.75% 0.94% 0.50% 0.75% 0.94%
+PCC – 1.2625 1.2654 1.2340 1.5737 1.5739 1.5305
+FMM – 1.0645 ± 0.0028 1.0256 ± 0.0022 1.0211* ± 0.0029 1.3152 ± 0.0035 1.2645 ± 0.0033 1.2582 ± 0.0045
+SVD – 1.0591 ± 0.0025 1.0288 ± 0.0021 1.1702 ± 0.0034 1.3220 ± 0.0028 1.2826 ± 0.0026 1.5032 ± 0.0047
+CBT movie_s1 1.0859 ± 0.0009 1.0856 ± 0.0005 1.0851 ± 0.0006 1.3233 ± 0.0037 1.3219 ± 0.0023 1.3220 ± 0.0024
+movie_s2 1.2345 ± 0.0118 1.2334 ± 0.0072 1.2287 ± 0.0078 1.4271 ± 0.0105 1.4260 ± 0.0064 1.4215 ± 0.0070
+book_s1 1.0896 ± 0.0012 1.0893 ± 0.0009 1.0895 ± 0.0012 1.4330 ± 0.0030 1.4310 ± 0.0038 1.4312 ± 0.0038
+book_s2 1.0813 ± 0.0010 1.0814 ± 0.0009 1.0809 ± 0.0008 1.3569 ± 0.0059 1.3547 ± 0.0046 1.3525 ± 0.0041
+music_s1 1.1128 ± 0.0082 1.1127 ± 0.0098 1.1105 ± 0.0080 1.4616 ± 0.0096 1.4618 ± 0.0091 1.4598 ± 0.0073
+music_s2 1.1881 ± 0.0129 1.1906 ± 0.0147 1.1935 ± 0.0119 1.3895 ± 0.0099 1.3910 ± 0.0116 1.3930 ± 0.0095
+RMGM movie_s1 1.0673 ± 0.0046 1.0460 ± 0.0051 1.0425 ± 0.0047 1.3057 ± 0.0066 1.2786 ± 0.0065 1.2750 ± 0.0070
+movie_s2 1.0594 ± 0.0037 1.0329 ± 0.0036 1.0277 ± 0.0037 1.2933 ± 0.0039 1.2614 ± 0.0043 1.2558 ± 0.0036
+book_s1 1.0726 ± 0.0041 1.0440 ± 0.0039 1.0409 ± 0.0046 1.3339 ± 0.0052 1.2962 ± 0.0050 1.2914 ± 0.0057
+book_s2 1.0649 ± 0.0037 1.0424 ± 0.0037 1.0376 ± 0.0029 1.3172 ± 0.0049 1.2883 ± 0.0050 1.2807 ± 0.0036
+music_s1 1.0817 ± 0.0055 1.0588 ± 0.0063 1.0539 ± 0.0053 1.3432 ± 0.0074 1.3143 ± 0.0103 1.3082 ± 0.0081
+music_s2 1.1028 ± 0.0076 1.0832 ± 0.0072 1.0713 ± 0.0068 1.3430 ± 0.0094 1.3196 ± 0.0086 1.3092 ± 0.0084
+CIT movie_s1 1.0464* ± 0.0045 1.0246 ± 0.0031 1.0243 ± 0.0028 1.2685* ± 0.0041 1.2464* ± 0.0041 1.2458* ± 0.0046
+movie_s2 1.0456* ± 0.0036 1.0249 ± 0.0032 1.0245 ± 0.0024 1.2688* ± 0.0040 1.2474* ± 0.0035 1.2458* ± 0.0022
+book_s1 1.0465* ± 0.0031 1.0257 ± 0.0028 1.0247 ± 0.0030 1.2705* ± 0.0041 1.2468* ± 0.0040 1.2458* ± 0.0039
+book_s2 1.0474* ± 0.0045 1.0254 ± 0.0026 1.0236 ± 0.0031 1.2707* ± 0.0050 1.2476* ± 0.0034 1.2448* ± 0.0043
+music_s1 1.0467* ± 0.0040 1.0249* ± 0.0024 1.0238 ± 0.0030 1.2711* ± 0.0047 1.2465* ± 0.0039 1.2442* ± 0.0033
+music_s2 1.0457* ± 0.0030 1.0265 ± 0.0030 1.0238 ± 0.0032 1.2690* ± 0.0030 1.2482* ± 0.0036 1.2456* ± 0.0028
+Table 4
+Prediction performance on a movie target domain.
+Method Source data MAE RMSE
+Sparsity Sparsity
+0.50% 1.00% 1.50% 0.50% 1.00% 1.50%
+PCC – 1.2609 1.2710 1.1981 1.5671 1.5789 1.4839
+FMM – 1.0164 ± 0.0027 1.0069 ± 0.0033 1.0029 ± 0.0028 1.2283 ± 0.0036 1.2143 ± 0.0045 1.2064 ± 0.0037
+SVD – 1.0230 ± 0.0013 1.0227 ± 0.0012 1.0391 ± 0.0077 1.2372 ± 0.0015 1.2382 ± 0.0012 1.2544 ± 0.0096
+CBT movie_s1 1.2868 ± 0.0034 1.2845 ± 0.0072 1.2836 ± 0.0038 1.5318 ± 0.0043 1.5290 ± 0.0092 1.5277 ± 0.0048
+movie_s2 1.0205 ± 0.0007 1.0194 ± 0.0016 1.0192 ± 0.0010 1.1964* ± 0.0003 1.1962 ± 0.0008 1.1958 ± 0.0004
+book_s1 1.4493 ± 0.0075 1.4477 ± 0.0071 1.4441 ± 0.0066 1.7627 ± 0.0114 1.7604 ± 0.0107 1.7551 ± 0.0100
+book_s2 1.3272 ± 0.0118 1.3248 ± 0.0071 1.3253 ± 0.0104 1.5871 ± 0.0159 1.5839 ± 0.0093 1.5849 ± 0.0134
+music_s1 1.4917 ± 0.0189 1.4935 ± 0.0164 1.4923 ± 0.0146 1.8115 ± 0.0187 1.8131 ± 0.0155 1.8112 ± 0.0141
+music_s2 1.0144 ± 0.0023 1.0134 ± 0.0019 1.0141 ± 0.0020 1.2027 ± 0.0027 1.2032 ± 0.0020 1.2018 ± 0.0030
+RMGM movie_s1 1.0347 ± 0.0065 1.0252 ± 0.0050 1.0214 ± 0.0034 1.2515 ± 0.0079 1.2402 ± 0.0067 1.2345 ± 0.0047
+movie_s2 1.0038 ± 0.0022 0.9994 ± 0.0025 0.9977 ± 0.0028 1.2104 ± 0.0031 1.2025 ± 0.0033 1.1992 ± 0.0038
+book_s1 1.0464 ± 0.0048 1.0369 ± 0.0046 1.0309 ± 0.0052 1.2711 ± 0.0060 1.2583 ± 0.0064 1.2501 ± 0.0069
+book_s2 1.0396 ± 0.0033 1.0326 ± 0.0038 1.0261 ± 0.0043 1.2616 ± 0.0043 1.2523 ± 0.0048 1.2433 ± 0.0057
+music_s1 1.0498 ± 0.0055 1.0387 ± 0.0056 1.0299 ± 0.0058 1.2734 ± 0.0078 1.2595 ± 0.0079 1.2463 ± 0.0076
+music_s2 1.0591 ± 0.0061 1.0512 ± 0.0039 1.0489 ± 0.0046 1.2813 ± 0.0076 1.2711 ± 0.0052 1.2655 ± 0.0058
+CIT movie_s1 1.0002* ± 0.0025 0.9906* ± 0.0027 0.9888* ± 0.0025 1.1846* ± 0.0027 1.1881* ± 0.0034 1.1846* ± 0.0027
+movie_s2 0.9995* ± 0.0028 0.9911* ± 0.0023 0.9873* ± 0.0022 1.1987 ± 0.0040 1.1887* ± 0.0029 1.1828* ± 0.0034
+book_s1 0.9992* ± 0.0022 0.9908* ± 0.0019 0.9886* ± 0.0023 1.1978* ± 0.0034 1.1882* ± 0.0026 1.1843* ± 0.0028
+book_s2 0.9993* ± 0.0032 0.9907* ± 0.0022 0.9889* ± 0.0022 1.1985* ± 0.0041 1.1886* ± 0.0026 1.1853* ± 0.0032
+music_s1 0.9996* ± 0.0033 0.9914* ± 0.0022 0.9883* ± 0.0018 1.1985* ± 0.0045 1.1885* ± 0.0029 1.1839* ± 0.0025
+music_s2 1.0004* ± 0.0025 0.9931* ± 0.0021 0.9892* ± 0.0023 1.1997* ± 0.0031 1.1886* ± 0.0028 1.1848* ± 0.0033
+57Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 10 ---
+were used: Movielens 20M,1 Netﬂix,2 LibraryThing,3 Amazon Book4 and
+YahooMusic.5 Each is publicly available and has been used to test rec-
+ommender systems in a variety of scenarios for recommender systems
+in single domain. But tests on these dataset in this novel cross-domain
+setting are lacking. The statistical information for these datasets is pro-
+vided in Table 2.
+IntheAmazonBookdataset,wefoundthatN 6 million among 8
+million users gave all their reviewed items the same rating. This phe-
+nomenon is very uncommon and rarely happens in real-world. As
+such, it was determined that these users could provide no effective
+contribution to the construction of a recommender system and
+were removed. For the Movielens20M and LibraryThing datasets,
+we normalized the ratings to a range of {1, 2, 3, 4, 5}. Movielens20M,
+LibraryThing, and YahooMusic_1 were used as the source domain,
+while Netﬂix, Amazon Book, YahooMusic_2 were used as the target
+domain. Across all the datasets, 2000 items that had been rated
+N10 times were randomly chosen. We then ﬁltered out the users
+who had given less than a total of 20 ratings. The next section de-
+scribes how the users were chosen.
+For the source domain data, we randomly selected 4000 users to
+be regular customers of the site. The sparsity ratio of source domain
+data was controlled at 2%. Two source domain datasets with different
+statistical properties were chosen to test the performance of differ-
+ent algorithms. For the target domain data, we randomly selected
+2000 users to be regular customers of the site, and another 2000
+users to be new customers. In terms of regular customers, three spar-
+sity ratios were used to compare different algorithms in different cir-
+cumstances. For new users, ﬁve observed ratings were given, and
+the rest of the ratings were used for evaluation. In the end, the rating
+matrixes for both the source and target domains were all
+4000 × 2000 matrixes. The details of the ﬁnal datasets are summa-
+rized in Table 3.
+Mean absolute error (MAE) and root mean square error (RMSE)
+were used as the evaluation metrics:
+MAE ¼ ∑ u;v;ru;vðÞ∈Y
+^ru;v−ru;v
+/C12/C12 /C12/C12
+Yjj
+RMSE ¼
+ﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃﬃ
+∑ u;v;ru;vðÞ∈Y
+^ru;v−ru;v
+/C0/C1
+Yjj
+s
+where Y is the test set, and |Y| is the number of test ratings.
+5.2. Experimental settings and baselines
+Three non-transfer learning methods and two cross-domain
+methods were chosen as comparisons for the proposed method. The
+non-transfer learning methods were: Pearson's correlation coefﬁcient
+(PCC) [2],FMM[22] and SVD [3]. The cross-domain methods were:
+CBT [18] and RMGM [19]. PCC uses user-based CF, and the number of
+neighborhoods was set at 50. For SVD, the latent feature number was
+ﬁxed at 40, the regularization factor was set to 0.015, and the learning
+rate was set to 0.003. For FMM, CBT, and RMGM, the user group number
+and item group number were both set to 40. For the proposed method,
+CIT, the user group number and the item group number were both set to
+1 http://grouplens.org/datasets/movielens/20m/.
+2 http://netﬂixprize.com/index.html.
+3 https://www.librarything.com.
+4 http://jmcauley.ucsd.edu/data/amazon/.
+5 http://webscope.sandbox.yahoo.com/.
+Table 6
+Prediction performance on a music target domain.
+Method Source data MAE RMSE
+Sparsity Sparsity
+0.50% 1.00% 1.50% 0.50% 1.00% 1.50%
+PCC – 1.4403 1.3617 1.3262 1.8421 1.7080 1.6489
+FMM – 1.2619 ± 0.0023 1.2460 ± 0.0027 1.2448 ± 0.0028 1.5009 ± 0.0035 1.4754 ± 0.0057 1.4685 ± 0.0045
+SVD – 1.2675 ± 0.0009 1.2603 ± 0.0009 1.2566 ± 0.0014 1.4972 ± 0.0011 1.4916 ± 0.0015 1.4876 ± 0.0015
+CBT movie_s1 1.3776 ± 0.0030 1.3759 ± 0.0044 1.3764 ± 0.0029 1.6168 ± 0.0046 1.6136 ± 0.0069 1.6149 ± 0.0048
+movie_s2 1.2726 ± 0.0021 1.2734 ± 0.0025 1.2728 ± 0.0024 1.4663 ± 0.0017 1.4644 ± 0.0021 1.4634 ± 0.0021
+book_s1 1.4666 ± 0.0038 1.4665 ± 0.0038 1.4656 ± 0.0064 1.7929 ± 0.0076 1.7926 ± 0.0076 1.7908 ± 0.0127
+book_s2 1.3986 ± 0.0045 1.3973 ± 0.0050 1.4005 ± 0.0035 1.6598 ± 0.0071 1.6581 ± 0.0085 1.6634 ± 0.0068
+music_s1 1.4971 ± 0.0131 1.4934 ± 0.0102 1.5012 ± 0.0049 1.8343 ± 0.0139 1.8310 ± 0.0102 1.8387 ± 0.0050
+music_s2 1.2597 ± 0.0059 1.2598 ± 0.0054 1.2568 ± 0.0051 1.4604 ± 0.0036 1.4604 ± 0.0035 1.4603 ± 0.0041
+RMGM movie_s1 1.2699 ± 0.0038 1.2576 ± 0.0048 1.2539 ± 0.0036 1.5099 ± 0.0062 1.4952 ± 0.0075 1.4897 ± 0.0056
+movie_s2 1.2482 ± 0.0023 1.2401 ± 0.0027 1.2406 ± 0.0029 1.4819 ± 0.0051 1.4698 ± 0.0048 1.4707 ± 0.0051
+book_s1 1.2832 ± 0.0049 1.2690 ± 0.0030 1.2623 ± 0.0054 1.5374 ± 0.0069 1.5180 ± 0.0058 1.5094 ± 0.0088
+book_s2 1.2757 ± 0.0037 1.2620 ± 0.0047 1.2575 ± 0.0042 1.5285 ± 0.0065 1.5096 ± 0.0076 1.5026 ± 0.0070
+music_s1 1.2901 ± 0.0051 1.2767 ± 0.0063 1.2683 ± 0.0083 1.5497 ± 0.0097 1.5317 ± 0.0095 1.5199 ± 0.0117
+music_s2 1.2881 ± 0.0037 1.2842 ± 0.0035 1.2799 ± 0.0057 1.5385 ± 0.0066 1.5328 ± 0.0079 1.5264 ± 0.0069
+CIT movie_s1 1.2450* ± 0.0021 1.2375* ± 0.0019 1.2344* ± 0.0015 1.4516* ± 0.0030 1.4451* ± 0.0029 1.4400* ± 0.0026
+movie_s2 1.2452* ± 0.0019 1.2375* ± 0.0018 1.2345* ± 0.0020 1.4513* ± 0.0026 1.4439* ± 0.0030 1.4409* ± 0.0038
+book_s1 1.2449* ± 0.0019 1.2385* ± 0.0017 1.2350* ± 0.0021 1.4511* ± 0.0020 1.4448* ± 0.0022 1.4411* ± 0.0040
+book_s2 1.2455* ± 0.0015 1.2377* ± 0.0016 1.2344* ± 0.0017 1.4523* ± 0.0026 1.4444* ± 0.0029 1.4403* ± 0.0023
+music_s1 1.2449* ± 0.0021 1.2379* ± 0.0021 1.2349* ± 0.0026 1.4511* ± 0.0027 1.4445* ± 0.0027 1.4404* ± 0.0039
+music_s2 1.2453* ± 0.0023 1.2375* ± 0.0018 1.2344* ± 0.0021 1.4513* ± 0.0025 1.4438* ± 0.0021 1.4402* ± 0.0031
+Table 7
+Prediction result of average MAE.
+Task Non-transfer Cross-domain
+PCC FMM SVD CBT RMGM CIT
+m2m 1.2433 1.0087 1.0283 1.1523 1.0137 0.9929
+b2m 1.3864 1.0354 0.9929
+mu2m 1.2532 1.0463 0.9937
+m2b 1.2540 1.0371 1.0860 1.1589 1.0460 1.0317
+b2b 1.0853 1.0504 1.0322
+mu2b 1.1514 1.0753 1.0319
+m2mu 1.3761 1.2509 1.2615 1.3248 1.2517 1.2390
+b2mu 1.4325 1.2683 1.2393
+mu2mu 1.3784 1.2812 1.2392
+58 Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 11 ---
+40, and the regularization factor was set to 0.5. Further analysis of the
+parameters is provided in Section 5.4.
+For each target domain, three conﬁgurations of sparsity were set-
+tled; thus, nine cross-domain recommendation tasks each under three
+sparsity ratios were conducted for comparison between the baselines
+and the proposed method. Since the algorithms (except for PCC) need
+to initialize the factorized matrix randomly, we ran 20 random initiali-
+zations and report the averaged results and standard deviations.
+5.3. Results
+Comparison results are given in Tables 4, 5 and 6. The proposed
+method, CIT, had the lowest MAE and RMSE among all the six methods
+in most of the cross-domain recommendation tasks. Compared with the
+non-transfer learning methods, we ﬁnd that our method is more effec-
+tive at extracting knowledge from the source domain to apply in the tar-
+get domain. This is especially signiﬁcant when the statistical properties
+of the source rating matrix are different from those in the target rating
+matrix. This indicates that our method gains its beneﬁts by keeping
+the user and item group information in both domains consistent. The
+CIT method is able to extract knowledge even when the statistical prop-
+erties of the source rating matrix diverge from the target rating matrix,
+while CBT and RMGM may need some restricted conditions of source
+data.
+Comparing the six methods and given the results of all nine tasks
+with different sparsity ratios, we can make the following observations:
+(1) For non-transfer learning methods, the FMM method shows su-
+perior performance compared to the memory-based method
+PCC and the famous matrix factorization method SVD from the
+Netﬂix competition. PCC and SVD are not very good at handling
+the cold-start problem. When the number of available ratings
+for users in target domain is limited, they fail to give good recom-
+mendations.
+(2) CBT is not stable and positive transfer is not guaranteed. When
+the statistical properties of the source rating matrix is similar to
+that of the target rating matrix (say movie_s2 to movie_t1/2/3),
+CBT is better than the non-transfer baselines. Since CBT ﬁlls the
+source rating matrix with the users' average ratings, the average
+is crucial to this method and gains more advantages on two
+datasets when their average ratings are close. However, many re-
+sults, like movie_s1 to movie_t1/2/3, suggest that CBT grapples
+with negative transfer issues. Referring to the statistical proper-
+ties in Table 3, the performance of CBT is directly related to the
+average of ratings. When the average rating of the source rating
+matrix deviates from that of the target domain, the performance
+of CBT is greatly impaired.
+(3) RMGM shows similar performance to CBT but is more stable. The
+rating matrixes from the source and target domains are diagonal-
+ly joined in RMGM. It is necessary for the two matrixes to have
+similar statistical properties to extract common knowledge, but
+RMGM fails to note whether or not the two matrixes are similar.
+RMGM's results suggest that discrepancies in the average will
+disturb the extraction of common knowledge, thus weakening
+transfer learning. We can see that positive transfer cannot be as-
+sured without a similarity guarantee of the rating matrixes for
+the source and target domains.
+(4) The proposed CIT performs better than all the other baseline
+methods in almost all tasks, whether or not the datasets are in
+the same category. CIT ensures a steady improvement compared
+to non-transfer learning methods. Unlike the other two cross-
+domain methods, CIT is also suitable for datasets with different
+statistical properties. The adaptation knowledge transfer in CIT
+ensures that the knowledge extracted from the source rating ma-
+trix is suitable for assisting recommendation in the target do-
+main.
+(5) Negative transfer was always observed for CBT and RMGM when
+the average rating in the source domain was different from that
+Fig. 5. Prediction result for all methods.
+Table 8
+Prediction result of average RMSE.
+Task Non-transfer Cross-domain
+PCC FMM SVD CBT RMGM CIT
+m2m 1.5433 1.2163 1.2433 1.3628 1.2231 1.1879
+b2m 1.6724 1.2561 1.1905
+mu2m 1.5073 1.2662 1.1907
+m2b 1.5594 1.2793 1.3693 1.3736 1.2783 1.2538
+b2b 1.3932 1.3013 1.2544
+mu2b 1.4261 1.3229 1.2541
+m2mu 1.7330 1.4816 1.4921 1.5399 1.4862 1.4455
+b2mu 1.7263 1.5176 1.4457
+mu2mu 1.6475 1.5332 1.4452
+59Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 12 ---
+of the target domain. This leads to a fundamental question in
+transfer learning: ‘When to transfer?’ This is an area seldom stud-
+ied in CDRS. Instead of determining when to transfer, our pro-
+posed method reduces the difference between the source and
+target domains by preserving consistent user and item group in-
+formation. In the scope of this paper, we did not see any negative
+transfer learning in our proposed method.
+To conﬁrm that the improvement of our CIT method over other
+methods was signiﬁcant, we conducted a signiﬁcance analysis on all
+pairs of experiments for each of the nine tasks in all three sparsity ratios
+using Friedman's test. Most of the resulting P-values were much smaller
+than the signiﬁcance level α (α = 0.05). Statistically signiﬁcant results
+are marked with an asterisk (*) in Tables 4, 5 and 6. Only one result
+was not a statistically signiﬁcant improvement – the book target
+domain with a sparsity of 1.50% compared to the FMM non-transfer
+method in terms of MAE. However, CIT's performance improvement in
+the same scenario was signiﬁcant at a data sparsity of 0.50%, suggesting
+that cross-domain transfer may not be required as data richness in tar-
+get domain increases.
+To better understand the effectiveness of transfer learning on each
+individual task, we calculated the average MAEs and RMSEs for each
+cross-domain recommendation task. The results are presented in
+Tables 7 and 8. The results for the nine tasks show that the proposed
+CIT method achieves the best performance in terms of both MAE and
+RMSE of the six methods.
+Fig. 5 compares the results for all the methods. Since the rating aver-
+age is different between the source and target domains, the overall per-
+formance of cross-domain methods CBT and RMGM was not as good as
+the non-transfer learning method FMM. RMGM is relatively stable and
+Fig. 6. Results of RMSE with different parameter settings.
+60 Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 13 ---
+is mostly better than SVD, while CBT ﬂuctuates and is worse than most
+of the other methods. We can see that the overall performance in the
+music category is worse than that in the movie and book categories, in-
+dicating that the rating matrix in the music category has different char-
+acteristics; however, our proposed method was still able to extract
+useful knowledge to help increase the prediction accuracy.
+5.4. Parameter analysis
+In this section, we test how the parameters affect the performance of
+CIT. There are three parameters in the proposed CIT: K, L and λ. K is the
+number of user groups and L is the number of item groups. λ is the reg-
+ularization factor for consistent knowledge extraction. For simplicity,
+only the result for the movie to movie task has been included. Datasets
+with three sparsity ratios were used to test all three parameters. Both
+MAE and RMSE were used as evaluation metrics. As the results for
+MAE were similar to RMSE, only the results for RMSE have been
+included.
+To analyze the parameter λ, K and L were ﬁxed at 40. In Fig. 6,wecan
+see that RMSEs were not inﬂuenced signiﬁcantly when λ was varied
+from 0.1 to 1.0. As for K and L, the number of user groups and the num-
+ber of item groups did affect the RMSE, with a similar inﬂuence as de-
+scribed in previous papers: the higher the number, the higher the
+accuracy. In the range of 10 to 100, the inﬂuence of K and L is not signif-
+icant. However, it took more time to run the algorithm when higher K
+and L values were chosen. This phenomenon was especially remarkable
+when K and L were larger than 100. To trade-off between an acceptable
+running speed for the algorithm and relative accuracy on RMSE, K =40
+and L = 40 were chosen for all experiments.
+6. Discussion and conclusion
+Making decisions from an overwhelming volume of information is a
+crucial problem for both businesses and individual customers. And
+when a business begins operating in a new area, most existing recom-
+mender systems are not able to provide much guidance. The cross-
+domain recommendation method presented in this paper is intended
+to help businesses and individual customers with decision-making in
+unchartered waters.
+6.1. Guidelines for recommender system developers
+Recommender system developers will ﬁnd the following guidelines
+useful:
+Guideline #1: the CIT method should be used when two domains
+have different sparsity ratios. One domain should have a relatively
+sufﬁcient amount of data; the other should be relatively sparse.
+There is no need to ensure user/item correspondence between the
+two domains.
+Guideline #2: the CIT has been specially developed for two domains
+with divergent statistical properties (average and variance) and is
+ap
+propriate for any divergence condition.
+Guideline #3: if the users in target domain have no ratings at all, the
+CIT method is not suitable. If the sparsity ratio is N 2.5%, developers
+should carefully consider whether or not to use the CIT method.
+Guideline #4: the range of ratings should be normalized before using
+the CIT method.
+6.2. Practical applications
+The proposed cross-domain recommendation method can be used
+to solve cold-start problems – a signiﬁcant issue in the development
+and application of recommender systems. Developers can use this
+method to effectively transfer knowledge from a source domain with
+sufﬁcient data to enhance recommendation models in a target domain.
+Our proposed method can be used when developing a recommender
+system to help businesses determine marketing strategies and to attract
+customers. The method can also provide end users with more effective
+decision-making support at the initial stage of a recommender system
+when very little data is available in the target domain. The improved
+recommendations the system provides will in turn help attract users,
+making the system grow more feasible and useful over time. Some ex-
+amples of practical applications are provided below.
+Our proposed method is used in the telecom product/service recom-
+mender system [24]. Telecommunications companies often introduce
+new product/service categories, such as new kinds of mobile plans. To
+attract customers to their new revenue lines, it is important to generate
+accurate recommendations, and that requires new and speciﬁcrecom-
+mendation models. However, creating an effective recommendation
+model with very little user and sales data can be challenging when a
+new product category is ﬁrst introduced. Through the proposed meth-
+od, sales data from a similar product category can be used as the source
+domain to enhance the recommendation model.
+Our proposed method is also used in Smart BizSeeker, a B2B recom-
+mender system [25]. Smart BizSeeker aims to recommend appropriate
+business partners to businesses in Australia. It also suffers from the
+cold-start problem, as initially there is very little rating data between
+businesses. However, similar B2B websites, such as Alibaba,6 contain a
+great deal of business rating data, which provides an opportunity to en-
+hance Smart BizSeeker's recommendation model. The proposed cross-
+domain recommendation method effectively transfers knowledge
+from the rating data of other B2B websites to Smart BizSeeker to allevi-
+ate the cold-start problem.
+Our method can also solve cold-start problems in G2B and G2C rec-
+ommender systems [26] with a relevant source domain that contains
+sufﬁcient rating data.
+6.3. Conclusion and further study
+Developing CDRS is an efﬁcient way to deal with the cold-start prob-
+lem in recommender systems. However, using cross-domain recom-
+mendation without considering domain shift is little better than
+gambling [27]. If the knowledge extracted from the source domain
+just happens to ﬁt the target domain, the quality of recommendations
+may not suffer. However, if the knowledge does not, the likely result is
+inaccurate, poor quality recommendations. In this paper, we proposed
+the CIT method to transfer consistent knowledge learned from a source
+domain to assist recommendations in a target domain with insufﬁcient
+rating data. Unlike previous research on knowledge transfer recom-
+mender systems, our work investigates what knowledge to transfer
+and how to effectively transfer that knowledge from the source domain
+to the target domain. We put forward a tri-factorization method for a
+cross-domain knowledge transfer recommender system to acquire con-
+sistent knowledge. One advantage of the CIT method is that user and
+item groups are aligned using domain adaptation techniques to ensure
+consistent user/item group information in both domains. Another ad-
+vantage is that the method does not require corresponding users and
+items across domains. Experiments were conducted on ﬁve real-world
+datasets spanning three categories of data and nine cross-domain rec-
+ommendation tasks. The results show that the proposed CIT method
+achieves better performance than ﬁve other methods in both single
+and cross-domain settings. The CIT performs particularly well, compar-
+atively, when there is wide deviation in the rating averages between
+domains.
+Cold-start problems are frequent in real-world applications, giving
+CDRSs great practical signiﬁcance. However, there are many research
+gaps to be ﬁlled including: the types of situations that beneﬁtfrom
+transfer learning; the sparsity levels of the data required for the target
+6 https://www.alibaba.com/.
+61Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 14 ---
+and source domains; and how to choose the most optimal source do-
+main to assist transfer learning. If these questions are solved, CDRS
+can be better applied to markets and industry. Our future work will
+focus on developing a combined framework that containing more sce-
+narios. To date, our work has only taken explicit rating data into consid-
+eration; more information, such as user feedback, item attributes, and
+implicit data needs to be considered. In addition, new customers in
+our experimental scenarios each have ﬁve ratings, and future work
+will explore ‘pure’ cold-start problems where new users have no ratings
+at all.
+Acknowledgement
+This work was supported by the Australian Research Council (ARC)
+under Discovery Grant [DP150101645].
+Appendix A. GFK operators ΨG and ΦG
+Us (1),Vs (1), Ut (1),Vt (1) are obtained through maps Ψs, Ψt, Φs and Φt.Ac-
+cording to Eqs. (12)–(15), the cores of these maps are GFK operators ΨG
+and ΦG. We refer readers to [23] for the details. Here we brieﬂy intro-
+duce how the user membership matrixes are uniﬁed to the same
+domain-invariant feature space. The matrixes of items are the same as
+the users.
+Let Ps,Pt ∈ ℝK×d denote the two sets of bases for the subspaces of the
+source user membership matrix Us (0) and the target user membership
+matrix Ut (0),whereK is the dimensionality of the matrixes, i.e., the num-
+ber of user groups, and d is the dimension of the subspace. The sub-
+spaces can be obtained by principle component analysis (PCA) or
+other methods. Rs is the orthogonal component to Ps. By performing
+generalized SVD,
+PT t Pt ¼ U1ΓVT ; RT s Pt ¼ −U2ΣVT ðA:1Þ
+where Γ and Σ ∈ ℝd×d are diagonal matrixes. The diagonal elements
+of Γ and Σ are cosθi and sinθi, where i =1,2,…, d. θi are the angles be-
+tween subspaces Ps and Pt.
+To ensure the consistency of the user groups between both domains,
+the GFK operator is used to map the original user group membership
+matrixes to a domain-invariant space:
+ΨG U 0ðÞ s ; U 0ðÞ t
+/C16/C17
+¼ U 0ðÞ s L ðA:2Þ
+where L is G's square root, LTL =G,
+G ¼ PsU1 RsU2½/C138Λ1 Λ2 Λ2 Λ3
+/C20/C21
+UT 1 PT s
+UT 2 RT s
+"#
+ðA:3Þ
+where Λ1 to Λ3 are diagonal matrixes whose diagonal elements are λ1 ¼
+1 þ sinð2θi Þ 2θi , λ2 ¼ cosð2θi Þ−1 2θi , λ3 ¼ 1− sinð2θi Þ 2θi .
+According to Eqs. (16) and (17), Us (1),Vs (1), Ut (1) and Vt (1) are obtained.
+Appendix B. Proof of fu and fv ensuring consistency
+Adeﬁnition for maps like fu and fv is given as follows.
+Deﬁnition 3 (distribution consistency maps)
+Given a source rating matrix Xs ∈ ℝMs ×N s and a target rating matrix
+Xt ∈ ℝMt ×N t, the tri-factorizations of Xs and Xt are group-consistent and
+they share consistent knowledge S such that
+Xs ¼ U 1ðÞ s SV1ðÞ s
+/C16/C17T
+ðB:1Þ
+Xt ¼ U 1ðÞ t SV1ðÞ t
+/C16/C17T
+ðB:2Þ
+where Us (1), Ut (1) are user group membership matrixes uniﬁed to the
+same domain-invariant feature space for the source and target domains,
+while Vs (1) and Vt (1) are uniﬁed item group membership matrixes. If maps
+fu and fv satisfy Eq. (20),wecallfu and fv distribution consistency maps
+(DCM) for the two rating matrixes.
+For a demonstration of a DCM map, we refer readers to some theo-
+retical results in [28] for reliable unsupervised knowledge transfer in-
+cluding a linear monotonic map (LMM) and its related theorem. LMM
+is a map: f ðX Þ¼X u,X ∈ℝm/C2n, u ∈ ℝn×1. A theorem for reliable unsuper-
+vised knowledge transfer is then given in [28], proving that LMM can
+ensure the process of unsupervised knowledge transfer is reliable. As
+in our situation, we give the theorem and proof as follows:
+Theorem 1. Given a source rating matrix Xs ∈ ℝMs ×N s and a target rating
+matrix Xt ∈ ℝMt × N t, the tri-factorizations of Xs and Xt are group-
+consistent and they share a consistent knowledge S as in Eqs. (B.1)
+and (B.2).Whenu ≥ 0 and v ≥ 0, fu(Ut (1))=Ut (1)u and fv(Vt (1))=Vt (1)v,
+they are DCMs for two rating matrixes.
+Proof. When u ≥ 0and v ≥0, fu(Ut (1))=Ut (1)u and fv(Vt (1))=Vt (1)v can sat-
+isfy the following equation:
+P SU1ðÞ t u /C12/C12/C12 ; V 1ðÞ t /C16/C17 ¼ P SU1ðÞ t /C12/C12/C12 I; V 1ðÞ t /C16/C17
+Then, to ﬁx fu(Ut (1)), we use the following equation:
+P SU1ðÞ t u /C12/C12/C12 ; V 1ðÞ t v /C16/C17 ¼ P SU1ðÞ t u /C12/C12/C12 ; V 1ðÞ t I /C16/C17
+So, we then have
+P S f u U 1ðÞ t
+/C16/C17/C12/C12/C12 ; f v V 1ðÞ t /C16/C17/C16/C17 ¼ P SU1ðÞ t /C12/C12/C12 ; V 1ðÞ t /C16/C17
+Based on Deﬁnition 3, fu(Ut (1))=Ut (1)u andfv(Vt (1))=Vt (1)u are DCMs.
+Hence, the LMM is proven to be a DCM, which means we can let fu
+and fv have the following expressions:
+f u U 1ðÞ t
+/C16/C17
+¼ U 1ðÞ t u; u≥0 ðB:3Þ
+f v V 1ðÞ t
+/C16/C17
+¼ V 1ðÞ t v; v ≥0 ðB:4Þ
+where u ∈ ℝK×K is user tuning factor and v ∈ ℝL×L is item tuning factor.
+References
+[1] J. Lu, D. Wu, M. Mao, W. Wang, G. Zhang, Recommender system application devel-
+opments: a survey, Decis. Support. Syst. 74 (2015) 12–32.
+[2] M. Deshpande, G. Karypis, Item-based top-n recommendation algorithms, ACM
+Trans. Inf. Syst. 22 (1) (2004) 143–177.
+[3] Y. Koren, R. Bell, C. Volinsky, Matrix factorization techniques for recommender sys-
+tems, Computer 22 (8) (2009) 30–37.
+[4] J. Liu, C. Wu, W. Liu, Bayesian probabilistic matrix factorization with social relations
+and item contents for recommendation, Decis. Support. Syst. 55 (3) (2013)
+838–850.
+[5] H. Wang, N. Wang, D.-Y. Yeung, Collaborative deep learning for recommender sys-
+tems, Proceedings of the 21th ACM SIGKDD International Conference on Knowledge
+Discovery and Data Mining, ACM 2015, pp. 1235–1244.
+[6] H.-N. Kim, A. El-Saddik, G.-S. Jo, Collaborative error-reﬂected models for cold-start
+recommender systems, Decis. Support. Syst. 51 (3) (2011) 519–531.
+[7] V.Y. Yoon, R.E. Hostler, Z. Guo, T. Guimaraes, Assessing the moderating effect of con-
+sumer product knowledge and online shopping experience on using recommenda-
+tion agents for customer loyalty, Decis. Support. Syst. 55 (4) (2013) 883–893.
+[8] X. Li, M. Wang, T.-P. Liang, A multi-theoretical kernel-based approach to social
+network-based recommendation, Decis. Support. Syst. 65 (2014) 95–104.
+[9] Y.-M. Li, C.-T. Wu, C.-Y. Lai, A social recommender mechanism for e-commerce:
+combining similarity, trust, and relationship, Decis. Support. Syst. 55 (3) (2013)
+740–752.
+[10] J. McAuley, A. Yang, Addressing complex and subjective product-related queries
+with customer reviews, Proceedings of the 25th International Conference on
+62 Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+
+--- PAGE 15 ---
+World Wide Web, International World Wide Web Conferences Steering Committee
+2016, pp. 625–635.
+[11] J. Lu, V. Behbood, P. Hao, H. Zuo, S. Xue, G. Zhang, Transfer learning using computa-
+tional intelligence: a survey, Knowl.-Based Syst. 80 (2015) 14–23.
+[12] W. Pan, A survey of transfer learning for collaborative recommendation with auxil-
+iary data, Neurocomputing 177 (2016) 447–453.
+[13] W. Chen, W. Hsu, M.L. Lee, Making recommendations from multiple domains, Pro-
+ceedings of the 19th ACM SIGKDD International Conference on Knowledge Discov-
+ery and Data Mining, ACM 2013, pp. 892–900.
+[14] A.P. Singh, G.J. Gordon, Relational learning via collective matrix factorization, Pro-
+ceedings of the 14th ACM SIGKDD International Conference on Knowledge Discov-
+ery and Data Mining, ACM 2008, pp. 650–658.
+[15] N. Mirbakhsh, C.X. Ling, Improving top-n recommendation for cold-start users via
+cross-domain information, ACM Trans. Knowl. Discov. Data 9 (4) (2015) 33.
+[16] W. Pan, Q. Yang, Transfer learning in heterogeneous collaborative ﬁltering domains,
+Artif. Intell. 197 (2013) 39–55.
+[17] L. Hu, J. Cao, G. Xu, L. Cao, Z. Gu, C. Zhu, Personalized recommendation via cross-
+domain triadic factorization, Proceedings of the 22nd International Conference on
+World Wide Web, ACM 2013, pp. 595–606.
+[18] B. Li, Q. Yang, X. Xue, Can movies and books collaborate? Cross-domain collaborative
+ﬁltering for sparsity reduction, Proceedings of the 21th International Joint Confer-
+ence on Artiﬁcial Intelligence, 9, 2009, pp. 2052–2057.
+[19] B. Li, Q. Yang, X. Xue, Transfer learning for collaborative ﬁltering via a rating-matrix
+generative model, Proceedings of the 26th Annual International Conference on Ma-
+chine Learning, ACM 2009, pp. 617–624.
+[20] B. Li, X. Zhu, R. Li, C. Zhang, Rating knowledge sharing in cross-domain collaborative
+ﬁltering, IEEE Trans. Cybernet. 45 (5) (2015) 1068–1082.
+[21] C. Ding, T. Li, W. Peng, H. Park, Orthogonal nonnegative matrix tri-factorizations for
+clustering, Proceedings of the 14th ACM SIGKDD International Conference on
+Knowledge Discovery and Data Mining, ACM 2006, pp. 126–135.
+[22] L. Si, R. Jin, Flexible mixture model for collaborative ﬁltering, Proceedings of the 20th
+International Conference on Machine Learning, 3, 2003, pp. 704–711.
+[23] B. Gong, K. Grauman, F. Sha, Learning kernels for unsupervised domain adaptation
+with applications to visual object recognition, Int. J. Comput. Vis. 109 (1–2)
+(2014) 3–27.
+[24] Z. Zhang, H. Lin, K. Liu, D. Wu, G. Zhang, J. Lu, A hybrid fuzzy-based personalized rec-
+ommender system for telecom products/services, Inf. Sci. 235 (2013) 117–129.
+[25] D. Wu, G. Zhang, J. Lu, A fuzzy preference tree-based recommender system for per-
+sonalized business-to-business e-services, IEEE Trans. Fuzzy Syst. 23 (1) (2015)
+29–43.
+[26] M. Al-Hassan, H. Lu, J. Lu, A semantic enhanced hybrid recommendation approach: a
+case study of e-Government tourism service recommendation system, Decis. Sup-
+port. Syst. 72 (2015) 97–109.
+[27] P. Cremonesi, M. Quadrana, Cross-domain recommendations without overlapping
+data:
+myth or reality? Proceedings of the 8th ACM Conference on Recommender
+Systems, ACM 2014, pp. 297–300.
+[28] F. Liu, G. Zhang, H. Lu, J. Lu, Heterogeneous Unsupervised Cross-domain Transfer
+Learning(arXiv:1701.02511 [cs.LG]) 2017 1–47, https://arxiv.org/abs/1701.02511.
+Qian Zhang studies at the University of Technology Sydney, Australia since 2014. She is a
+PhD student and she is a member of the Decision Systems and e-Service Intelligence Re-
+search Lab in the Centre for Artiﬁcial Intelligence. Her research interests include recom-
+mender systems and personalized techniques. Besides, she specializes in cross-domain
+recommender systems.
+Dianshuang Wu is a Postdoctoral Research Fellow in the School of Software, Faculty of En-
+gineering and Information Technology, at the University of Technology Sydney, Australia.
+He is a member of the Decision Systems and e-Service Intelligence Research Lab in the
+Centre for Artiﬁcial Intelligence. His research interests include tree similarity measure, rec-
+ommender systems, and business intelligence.
+Jie Lu is the Associate Dean Research (acting) in the Faculty of Engineering and Informa-
+tion Technology (FEIT) at the University of Technology, Sydney (UTS). She was Head of
+School of Software in the FEIT. She is also the Director of Decision Systems & e-Service In-
+telligence lab in the Centre for Artiﬁcial Intelligence. Her research interests lie in the area of
+recommender systems, decision support systems and e-services intelligence. She has pub-
+lished ﬁve research books and 350 papers, won seven Australian Research Council discov-
+ery grants and 10 other grants. She received a University Research Excellent Medal in
+2010. She serves as Editor-In-Chief for Knowledge-Based Systems (Elsevier), editor for
+book series on Intelligent Information Systems (World Scientiﬁc) and guest editor of six
+special issues for international journals, as well as delivered six keynote speeches at inter-
+national conferences.
+Feng Liu is working toward the Ph.D. degree with the Faculty of Engineering and Informa-
+tion Technology, University of Technology Sydney, Australia since 2016. He is a Member of
+the Decision Systems and e-Service Intelligence (DeSI) Research Laboratory, Center for Ar-
+tiﬁcial Intelligence. His research interests include transfer learning and domain adaptation.
+Guangquan Zhang is an Associate Professor and Co-Director of the Decision Systems an e-
+Service Intelligence Lab, Centre for Artiﬁcial Intelligence, Faculty of Engineering and Infor-
+mation Technology, University of Technology Sydney, Australia. He has authored and
+coauthored 324 publications including four monographs, ﬁve text books, 17 book chap-
+ters, and 154 refereed international journal papers. His research interests lie in the area
+of decision support systems, uncertain information processing and fuzzy measure. Dr.
+Zhang has been awarded six Australian research council discovery grants, served as an Ad-
+visory Board Member or a Member of the editorial boards of several international journals
+and co-chaired several international conferences/workshops in the area of decision-
+making and knowledge engineering.
+63Q. Zhang et al. / Decision Support Systems 104 (2017) 49–63
+

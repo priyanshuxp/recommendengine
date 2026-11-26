@@ -1,0 +1,37 @@
+\section{A Survey on Cross-Domain Recommendation: Taxonomies, Methods, and Gaps (Zang et al., 2023)}
+\label{sec:zang2023}
+
+\subsection{What the Paper Tells: The Definitive Structural Taxonomy of CDR}
+To understand where multi-tenant SaaS recommendation fits within the broader academic discipline, the comprehensive survey by Zang et al.~\cite{zang2023survey_cdr}, published in \textit{ACM Transactions on Information Systems} (TOIS, Vol.~41, No.~2, Article 42, 39 pages, DOI: \texttt{10.1145/3548455}), provides the definitive foundational framework. Surveying over 120 papers spanning multiple decades of recommender systems research, Zang et al. establish an exhaustive taxonomy of Cross-Domain Recommendation (CDR), formalize mathematical objective formulations, and systematically analyze open research frontiers.
+
+Zang et al. organize the core mission of CDR around two fundamental questions:
+\begin{enumerate}
+    \item \textbf{What to Transfer:} How to extract meaningful, generalizable knowledge from domain-specific interaction matrices (e.g., latent factors, rating patterns, cluster structures, or text embeddings).
+    \item \textbf{How to Transfer:} How to establish bridges between domains (e.g., through overlapping entities, non-linear mapping functions, domain adaptation, or multi-task learning).
+\end{enumerate}
+
+To structure the literature, the authors introduce a two-level taxonomy based on data overlap configurations and recommendation tasks:
+\begin{itemize}
+    \item \textbf{User-Overlapping Scenarios:} Domains share identical customer identities ($\mathcal{U}_S \cap \mathcal{U}_T \neq \emptyset$) but feature disjoint catalogs ($\mathcal{I}_S \cap \mathcal{I}_T = \emptyset$). This configuration dominates academic research.
+    \item \textbf{Item-Overlapping Scenarios:} Catalogs are shared while user populations remain disjoint.
+    \item \textbf{Dual-Overlapping Scenarios:} Both users and items overlap across platforms.
+    \item \textbf{Completely Non-Overlapping Scenarios:} Neither users nor items overlap ($\mathcal{U}_S \cap \mathcal{U}_T = \emptyset$ and $\mathcal{I}_S \cap \mathcal{I}_T = \emptyset$). The survey explicitly emphasizes that this is the most common operational reality in business deployments, yet it remains the least understood and most difficult configuration in the literature.
+\end{itemize}
+
+\subsection{What Problem It Solves}
+Zang et al. resolve the fragmentation in cross-domain recommendation research. Prior to this survey, methods developed for one specific overlap scenario (e.g., user-overlapping media domains) were frequently misapplied to incompatible enterprise problems. By establishing rigorous taxonomies across nine overlap scenarios and four recommendation tasks (single-target, dual-target, multi-domain, and multi-target), Zang et al. provide a clear methodology for assessing model suitability, data dependencies, and transfer mechanisms.
+
+\subsection{What Gaps Identified in the Survey Directly Relate to Our Work}
+Zang et al.'s analysis uncovers three severe, unresolved research gaps:
+\begin{enumerate}
+    \item \textbf{The Non-Overlapping Void:} The overwhelming majority of existing CDR models (such as EMCDR, PTUPCDR, and standard federated mapping networks) depend strictly on having identifiable overlapping users to align latent spaces. When $\mathcal{U}_S \cap \mathcal{U}_T = \emptyset$, point-to-point mapping functions completely collapse.
+    \item \textbf{The Data Decentralization and Privacy Vacuum:} Over 85\% of published CDR literature assumes a centralized data warehouse where interaction matrices from all participating domains are pooled together. The authors identify decentralized, privacy-preserving CDR as a critical emerging frontier lacking mature, production-grade architectures.
+    \item \textbf{Consumer Media vs. B2B Enterprise SaaS:} Academic research has focused almost exclusively on consumer cross-domain settings (e.g., recommending Movies from Book ratings). The literature has almost completely overlooked the **multi-tenant enterprise SaaS paradigm**, where multiple business storefronts in the \textit{same or complementary retail sector} (e.g., two consumer electronics retailers) operate on a shared infrastructure under strict legal tenant boundaries.
+\end{enumerate}
+
+\subsection{How This Paper Helps Our Research}
+Zang et al.'s survey provides the precise theoretical classification and academic justification for our thesis:
+\begin{itemize}
+    \item \textbf{Multi-Tenant SaaS as Completely Non-Overlapping CDR:} Under Zang et al.'s taxonomy, an enterprise SaaS platform (such as Shopify or VendoKit) falls squarely into the most challenging category: **Completely Non-Overlapping CDR**. Independent merchant storefronts operate with completely disjoint customer pools (unlinked guest shoppers) and completely disjoint product catalogs (proprietary merchant SKUs).
+    \item \textbf{Targeting the Unsolved Research Gap:} Because point-to-point user mapping fails when $\mathcal{U}_S \cap \mathcal{U}_T = \emptyset$, our proposed framework directly targets the major research gap identified by Zang et al. by introducing a novel bridge: **Privacy-Safe Aggregate Category Demand Transfer**. Instead of attempting to link individual shoppers, we model the macro-level demand transitions between standardized product categories mined from mature donor stores, projecting this aggregate prior onto the cold tenant's catalog.
+\end{itemize}

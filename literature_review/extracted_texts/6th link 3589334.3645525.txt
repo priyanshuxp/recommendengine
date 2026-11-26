@@ -1,0 +1,1291 @@
+--- PAGE 1 ---
+When Federated Recommendation Meets Cold-Start Problem:
+Separating Item Attributes and User Interactions
+Chunxu Zhang∗
+College of Computer Science and
+Technology, Jilin University
+Key Laboratory of Symbolic
+Computation and Knowledge
+Engineering of Ministry of Education,
+Jilin University
+Changchun, China
+cxzhang19@mails.jlu.edu.cn
+Guodong Long
+Australian Artificial Intelligence
+Institute, FEIT, University of
+Technology Sydney
+Sydney, Australia
+guodong.long@uts.edu.au
+Tianyi Zhou
+Computer Science and UMIACS,
+University of Maryland
+Maryland, USA
+zhou@umiacs.umd.edu
+Zijian Zhang
+College of Computer Science and
+Technology, Jilin University
+City University of Hong Kong
+China
+zhangzj2114@mails.jlu.edu.cn
+Peng Yan
+Australian Artificial Intelligence
+Institute, FEIT, University of
+Technology Sydney
+Sydney, Australia
+yanpeng9008@hotmail.com
+Bo Yang†
+College of Computer Science and
+Technology, Jilin University
+Key Laboratory of Symbolic
+Computation and Knowledge
+Engineering of Ministry of Education,
+Jilin University
+Changchun, China
+ybo@jlu.edu.cn
+ABSTRACT
+Federated recommendation system usually trains a global model on
+the server without direct access to users’ private data on their own
+devices. However, this separation of the recommendation model
+and users’ private data poses a challenge in providing quality ser-
+vice, particularly when it comes to new items, namely cold-start
+recommendations in federated settings. This paper introduces a
+novel method called Item-aligned Federated Aggregation (IFedRec)
+to address this challenge. It is the first research work in federated
+recommendation to specifically study the cold-start scenario. The
+proposed method learns two sets of item representations by lever-
+aging item attributes and interaction records simultaneously. Addi-
+tionally, an item representation alignment mechanism is designed
+to align two item representations and learn the meta attribute net-
+work at the server within a federated learning framework. Experi-
+ments on four benchmark datasets demonstrate IFedRec’s superior
+performance for cold-start scenarios. Furthermore, we also verify
+IFedRec owns good robustness when the system faces limited client
+∗This work is conducted partially during her visit at City University of Hong Kong.
+†Corresponding author.
+Permission to make digital or hard copies of all or part of this work for personal or
+classroom use is granted without fee provided that copies are not made or distributed
+for profit or commercial advantage and that copies bear this notice and the full citation
+on the first page. Copyrights for components of this work owned by others than the
+author(s) must be honored. Abstracting with credit is permitted. To copy otherwise, or
+republish, to post on servers or to redistribute to lists, requires prior specific permission
+and/or a fee. Request permissions from permissions@acm.org.
+WWW ’24, May 13–17, 2024, Singapore, Singapore
+© 2024 Copyright held by the owner/author(s). Publication rights licensed to ACM.
+ACM ISBN 979-8-4007-0171-9/24/05. . . $15.00
+https://doi.org/10.1145/3589334.3645525
+participation and noise injection, which brings promising practi-
+cal application potential in privacy-protection enhanced federated
+recommendation systems. The implementation code is available1.
+CCS CONCEPTS
+• Information systems → Personalization;
+KEYWORDS
+Federated Learning; Recommendation Systems; Cold-Start
+ACM Reference Format:
+Chunxu Zhang, Guodong Long, Tianyi Zhou, Zijian Zhang, Peng Yan,
+and Bo Yang. 2024. When Federated Recommendation Meets Cold-Start
+Problem: Separating Item Attributes and User Interactions. In Proceedings
+of the ACM Web Conference 2024 (WWW ’24), May 13–17, 2024, Singapore,
+Singapore. ACM, New York, NY, USA, 11 pages. https://doi.org/10.1145/
+3589334.3645525
+1 INTRODUCTION
+Cold-start is a long-standing challenge in the recommendation
+system research [44]. It demands the system’s capability to infer
+recommendations for new items. To solve the cold-start issue, it
+is crucial to integrate the raw item attributes into the model for
+offering beneficial information, which have been verified as an
+effective scheme [6, 15, 37] in the centralized recommendation ser-
+vice setting. Generally, the service provider can collect all the users’
+personal data (e.g., interaction records) and the items’ raw attributes
+for model construction, as shown in Figure 1 (a). By learning the
+correlations between item attributes and user interaction records,
+the system can make predictions for the new items.
+1https://github.com/Zhangcx19/IFedRec
+3632
+
+--- PAGE 2 ---
+WWW ’24, May 13–17, 2024, Singapore, Singapore Chunxu Zhang et al.
+(a) Centralized RecSys
+Server
+Interaction 
+records
+RecSys 
+Model
+(b) Traditional FedRecSys
+Client
+Item 
+attributes
+RecSys 
+Model
+Server
+Attribute 
+Network
+Client
+RecSys 
+Model
+(c) Our IFedRec
+Item 
+attributes
+Interaction 
+records
+Item 
+attributes
+Interaction 
+records
+Figure 1: Three cold-start recommendation systems compar-
+ison. The centralized method (a) saves raw item attributes
+on the server but exposes private user interaction records.
+Traditional FedRecSys (b) secures the interaction records but
+exposes the item attributes to the clients. Our IFedRec (c) can
+protect these two types of security-sensitive information.
+However, with the serious social concerns about the exploita-
+tion of user privacy [29, 34], developing recommendation mod-
+els while protecting user’s private data from being leaked has at-
+tracted increasing attention. As an emerging privacy-preserving
+recommendation framework, Federated Recommendation System
+(FedRecSys) [5, 17, 25, 27, 42] deploys individual models on the
+devices (clients), and a server can optimize a common model by
+commanding the local model parameter aggregation and distri-
+bution. Privacy can be guaranteed as users preserve private data
+locally, which prevents accessibility from the server or other users.
+Although impressive progress has been shown [38, 43], there is still
+a lack of solutions for cold-start recommendation models under the
+federated setting.
+Given the remarkable success of cold-start recommendation mod-
+els in the centralized setting, the intuitive idea to develop the fed-
+erated version is to deploy the centralized model on each device,
+that is, each client downloads all the raw item attributes from the
+server and trains the local model with personal interaction records,
+as shown in Figure 1 (b). However, the dissemination of raw item
+attributes outside of the service provider poses a significant risk
+to the system. Firstly, the raw item attributes are crafted carefully
+with expert effort, and the disclosure can lead to substantial damage
+to commercial properties. Moreover, publicly available raw item
+attributes are susceptible to malicious usage and may incur hostile
+adversarial attacks [18, 45]. Hence, it is crucial to preserve the raw
+item attributes on the server. The challenge of constructing a cold-
+start FedRecSys lies in how to promote the system learning while
+preserving the security of private interaction data on the client and
+the raw item attributes on the server.
+In this paper, we present a novel Item-aligned Federated aggrega-
+tion framework for cold-start Recommendation (IFedRec), which
+is the first effort to achieve cold items recommendation in federated
+setting. To realize the cold-start FedRecSys while preserving user
+data and raw item attributes safely, we propose a coherent learning
+process for two item representations from the client and server.
+The client maintains item embeddings based on user interaction
+records capturing user preferences, while the server incorporates
+a meta attribute network to represent item attributes using raw
+item attributes. We also devise an item representation alignment
+mechanism to bridge the connection between item attributes and
+user preferences, enabling cold-start recommendation. Figure 1
+(c) demonstrates how our IFedRec framework effectively executes
+cold-item recommendation by leveraging item attributes, while
+simultaneously ensuring the security of private interaction data
+and raw item attributes, preventing their exposure.
+To implement the idea, we develop a two-phase learning frame-
+work, i.e., learning on warm items and inference on cold items. In
+the learning phase, the server aggregates the local item embeddings
+to achieve the global one, which is then used as supervision to
+train the meta attribute network on the server. For each client, the
+local model training is carlibrated by minimizing the distance be-
+tween local item embedding and item attribute representation from
+the server. This mechanism injects the attribute information into
+the recommendation model, which enhances item representation
+learning and promotes recommendation prediction. In the infer-
+ence phase, the server learns the attribute representations for cold
+items. Each client can then utilized these attribute representations
+along with the user-specific recommendation models to make per-
+sonalized recommendations. We integrate our framework into two
+representative FedRecSys, which gain significant performance im-
+provement than the original version when dealing with cold-start
+scenarios. Our IFedRec achieves the state-of-the-art performance
+on four cold-start recommendation datasets, outperforming both
+federated and centralized baselines across comprehensive metrics.
+Moreover, we empirically demonstrate the robustness of IFedRec
+even when only a few clients participate in each communication
+round, which indicates its potential for practical application. Ad-
+ditionally, by integrating the local differential privacy technique,
+our IFedRec strikes a balance between model performance and sys-
+tem noise injection, which sheds lights on the privacy-protection
+enhanced FedRecSys construction.
+In summary, our main contributions are listed as follows,
+• We present a novel framework, IFedRec, to the best knowledge
+of the authors, it is the first effort to solve the cold-start rec-
+ommendation under the federated setting where there are no
+interactions for the new items.
+• Our method achieves state-of-the-art performance in extensive
+experiments and in-depth analysis supports the significance of
+cold items recommendation.
+• The proposed item semantic alignment mechanism can be easily
+integrated into existing federated recommendation frameworks
+for cold-start recommendation performance improvement.
+2 RELATED WORK
+2.1 Cold-Start Recommendation
+Cold-start recommendation research focuses on addressing the
+challenge of providing quality recommendation service for new
+items [46]. Several approaches have been proposed to tackle this
+issue, including collaborative filtering techniques [36, 46], content-
+based methods [10, 31] and the hybrid models [4]. Collaborative
+filtering methods infer the item similarities based on historical user
+interactions and identify items that tend to be consumed together.
+Content-based methods leverage the item attributes to understand
+the item characteristics so that the system can analyze the correla-
+tions between new items and existing items and make recommen-
+dations. Hybrid models combine both collaborative filtering and
+content-based methods, which extract meaningful features from
+item attributes and integrate them into the collaborative filtering
+framework to discover the correlations with user interactions.
+3633
+
+--- PAGE 3 ---
+When Federated Recommendation Meets Cold-Start Problem: Separating Item Attributes and User Interactions WWW ’24, May 13–17, 2024, Singapore, Singapore
+Phase I: Learning
+Item
+Embedding
+…
+Phase II: Inference
+① Computation on the server
+Meta 
+Attribute
+Network
+② Recommendation on the client
+Rating
+Prediction
+User
+Embedding
+Meta 
+Attribute
+Network
+Server Item
+Embedding
+Item
+Embedding
+Item
+Embedding
+…
+Global
+Item
+Embedding
+𝓛!"#$%"
+Warm item 
+attribute
+User id
+𝓡
+𝓛&#&%"
+Item
+Embedding
+User
+Embedding
+Rating
+Prediction
+𝓛"#’%"⊕
+Client
+Warm item id
+𝓨
+#𝓨
+…
+#𝓨
+Cold item 
+attribute
+Item attribute 
+representation
+Global Item
+Embedding
+Item attribute 
+representation
+Item attribute 
+representation
+Item attribute 
+representation
+Figure 2: The framework of IFedRec. During the learning phase, the client uploads the item embedding to the server for
+global aggregation, and other recommendation modules are preserved locally to capture user personalization. On the server
+side, we elaborate a meta attribute network to learn item attribute representation based on raw item attributes. Besides, an
+item representation alignment mechanism is developed to align two item representations, i.e., L𝑔𝑙𝑜𝑏𝑎𝑙 and R. During the
+inference phase, the server first learns the cold item attribute representation, and then each client can make personalized
+recommendations by integrating it with locally preserved recommendation modules.
+2.2 Federated Recommendation System
+Federated recommendation system encapsulates recommendation
+model within the federated learning framework [20, 21, 28, 39],
+which has recently drawn widespread attention due to the urgency
+of user privacy protection. Generally, each user is regarded as a
+client who trains a recommendation model with locally reserved
+private data, and a server coordinates the collaborative optimization
+among all clients by aggregating model parameters. Various rec-
+ommendation benchmark architectures have been adapted to the
+FedRecSys frameworks [3, 8, 9, 13, 19, 23, 26, 40, 41, 43, 45]. How-
+ever, existing FedRecSys models focus on recommending items
+with historical interactions, and the cold-start recommendation has
+rarely been studied. After thorough investigation, we found that
+only one FedRecSys model [32] is proposed for the item cold-start
+recommendation, which still depends on a small number of inter-
+actions of the new items. In this paper, we explore the setting that
+the system recommends the new items without any interactions,
+which is rather challenging and realistic in practical applications.
+3 PRELIMINARY
+Federated Cold-Start Recommendation. Let U denote the user
+set with 𝑛 = |U| users. I𝑤𝑎𝑟𝑚 represents the warm item set that
+has been interacted by users, and I𝑐𝑜𝑙𝑑 is the cold item set whose
+items have never been interacted by any users. Under the federated
+learning framework, each user is regarded as a client, whose model
+F𝜃 consists of three modules, i.e.,, an item embedding module P,
+a user embedding module Q and a rating prediction module S.
+Given the item attribute matrix X𝑤𝑎𝑟𝑚 and each user’s interaction
+records Y𝑤𝑎𝑟𝑚𝑢 , federated cold-start recommendation aims to learn
+a recommendation model F𝜃 with optimization objective,
+min
+𝜃
+𝑛∑︁
+𝑖=1
+L𝑖(𝜃) (1)
+where L𝑖(𝜃) is the loss of 𝑖-th client and 𝜃 := (𝑝,𝑞,𝑠) denote model
+parameters. Then, the system can make recommendations for each
+user about cold items based on the item attribute X𝑐𝑜𝑙𝑑. Mathemat-
+ically, the cold items prediction could be formulated as follows,
+bY𝑐𝑜𝑙𝑑 𝑢 = F𝜃(X𝑐𝑜𝑙𝑑) (2)
+4 METHODOLOGY
+In this section, we begin by introducing the overall framework of
+the proposed method. We then delve into the details of the learning
+phase workflow and summarize it as an optimization algorithm.
+Furthermore, we demonstrate the application of the inference phase
+specifically for recommending cold items. Finally, we present our
+IFedRec that enhances privacy protection by incorporating the local
+Differential Privacy technique. We summarize the notations used
+in our method in Appendix A
+4.1 Framework Overview
+Introducing raw item attributes is crucial to achieve cold-start rec-
+ommendation. However, simply utilizing the raw item attributes
+to learn item embeddings may risk commercial property damage
+and lead to adversarial attack to the FedRecSys. In this context, we
+develop a novel Item-aligned Federated aggregation for cold-start
+3634
+
+--- PAGE 4 ---
+WWW ’24, May 13–17, 2024, Singapore, Singapore Chunxu Zhang et al.
+Recommendation (IFedRec) model, whose overall framework is
+illustrated in Figure 2. We elaborate two phases to firstly model the
+item information and then utilize the trained model to infer the cold
+start items. During the learning phase, each client trains a rec-
+ommendation model locally, and the server learns a meta attribute
+network globally. We present an item representation alignment
+mechanism to align two item representations, so that the system
+can learn enhanced item representation and achieve cold-start rec-
+ommendation. During the inference phase, the server first learns
+the cold item attribute representation, and then each user can make
+a prediction using it with the help of locally preserved personalized
+recommendation modules.
+4.2 Learning on the Warm Items
+To achieve a model that can make recommendations on new items,
+we first train the model on the warm items based on the user
+interaction records and raw item attributes. To be specific, we
+alternately perform the following two steps: First, the server trains
+the global meta attribute network M𝜙 with the item attributes.
+Second, each client 𝑢 updates the local recommendation model
+F𝜃𝑢 with the historical interaction records. Meanwhile, an item
+representation alignment mechanism is introduced to align item
+attribute representation from the server and item embedding from
+the client. Next we detail the two steps below.
+4.2.1 Global meta attribute network learning. Under the federated
+learning optimization framework, the server is responsible for coor-
+dinating all clients to train a globally shared model. In our method,
+we regard the item embedding module P as the shared component,
+which is learned from user interactions. Both user embedding and
+rating prediction modules are regarded as private components and
+preserved locally. Once the clients have completed the local model
+training, they upload the item embeddings to server. Then, the
+server aggregates all received item embeddings into a global one,
+which depicts the common item characteristics derived from user
+preferences. Particularly, we adopt the naive average aggregation
+formulation due to its simplicity and no additional computational
+overhead, which is as follows,
+𝑝 := 1 𝑛 𝑛∑︁ 𝑖=1 𝑝𝑢 (3)
+where 𝑝𝑢 denotes the item embedding parameter of client 𝑢 and
+𝑛 is the total number of clients. Other weight-based aggregation
+methods [16, 22] are also promising for better performance. After
+aggregation, the global item embedding would be distributed to
+clients so that the common item characteristics can be exchanged
+among clients.
+Generally, the server holds rich attributes of items, including
+both warm items and cold items. The item attribute information can
+be used to bridge the connection between items, which paves the
+way to cold item recommendation. Specifically, we propose a meta
+attribute network M𝜙 to learn the item attribute representation
+based on item attributes and deploy it on the server. Compared with
+the on-device deployment, we preserve the raw item attributes on
+the service provider, which guarantees the data safety from expo-
+sure and alleviates the potential damage of malicious utilization.
+Particularly, We formulate the learning of M𝜙 as,
+𝑟𝑣 := M𝜙(𝑥𝑣) (4)
+where 𝜙 is the model parameter. The 𝑥𝑣 and 𝑟𝑣 are the attribute and
+learned representation of item 𝑣, respectively.
+Item embedding alignment. We regard the global item embed-
+ding 𝑝 as the supervision to train the meta attribute network M𝜙 ,
+so that we can construct the connection between the item attributes
+and the user interaction records with item embedding as the in-
+termediary. Then, for the cold items, which have only attribute
+information, our method can calculate the attribute representation
+and make recommendations for them. Particularly, considering the
+properties of the regression task, we adopt the mean square error
+as the loss function and formulate it as,
+L(𝑝; 𝜙) := 1 𝑚 𝑚∑︁ 𝑣=1 (𝑟𝑣 −𝑝(𝑣))2 (5)
+where 𝑚 is the number of warm items. 𝑟𝑣 and 𝑝(𝑣) are the learned
+attribute representation and global item embedding of item 𝑣.
+Based on the loss L in Eq. (5), we update the meta attribute
+network parameter 𝜙 via stochastic gradient descent algorithm and
+the 𝑡-th update step is,
+𝜙𝑡 := 𝜙𝑡−1 −𝛾𝜕𝜙𝑡 −1 L(𝑝; 𝜙) (6)
+where 𝛾 is the parameter update learning rate.
+4.2.2 Local recommendation model update. Based on the recom-
+mendation model F𝜃 , where 𝜃 := (𝑝,𝑞,𝑠), we formulate the model
+prediction of user 𝑢 about item 𝑣 as,
+bY𝑢𝑣 := S(P𝑣,Q𝑢) (7)
+where P𝑣 and Q𝑢 denote the embedding of item 𝑣 and user 𝑢,
+respectively. Particularly, we discuss the typical implicit feedback
+recommendation task, i.e., Y𝑢𝑣 = 1 if there is an interaction between
+user 𝑢 and item 𝑣; otherwise Y𝑢𝑣 = 0. With the binary-value nature
+of implicit feedback, we define the recommendation loss of user 𝑢
+as the binary cross-entropy loss,
+L𝑢(Y𝑢𝑣; 𝜃𝑢) := −
+∑︁
+(𝑢,𝑣)∈𝐷𝑢
+log ˆY𝑢𝑣 − ∑︁
+(𝑢,𝑣′)∈𝐷−𝑢
+log(1 − ˆY𝑢𝑣′) (8)
+where D−𝑢 is the negative samples set of user 𝑢. It is worth noting
+that other loss metrics can also be adopted, and here we take the
+binary cross-entropy loss as an example. To construct D−𝑢 conve-
+niently, we first count all the uninteracted items of user 𝑢 as,
+I− 𝑢 := I𝑤𝑎𝑟𝑚\I𝑢 (9)
+where I𝑢 is the interacted warm items set of user 𝑢. Then, we
+uniformly sample negative items from I−𝑢 by setting the sampling
+ratio based on the user’s interacted item amount.
+Item attribute representation alignment. For the local recom-
+mendation model, it learns a unique item embedding for each item,
+which depicts the item characteristic. Meanwhile, the server can
+learn the latent representation based on the raw item attribute,
+which is effective complementary information that can be further
+used to enhance client model training leading to a more compre-
+hensive local item embedding.
+To this end, we propose to align the local item embedding module
+with the global learned item attribute representation. Particularly,
+3635
+
+--- PAGE 5 ---
+When Federated Recommendation Meets Cold-Start Problem: Separating Item Attributes and User Interactions WWW ’24, May 13–17, 2024, Singapore, Singapore
+we regard the item attribute representation as a regularization term
+to enrich the recommendation model supervision information, and
+reformulate the local model training loss as,
+L𝑡𝑜𝑡𝑎𝑙 := L𝑢(Y𝑢𝑣; 𝜃𝑢)+𝜆R(𝑝𝑢,𝑟) (10)
+where 𝑝𝑢 is the item embedding module parameter of user 𝑢 and
+𝑟 denotes the item attribute representation learned by raw item
+attributes on the server side.
+Based on the local training loss L𝑡𝑜𝑡𝑎𝑙 , we can update the rec-
+ommendation model parameter 𝜃𝑢 via stochastic gradient descent
+algorithm. Notably, we adopt the alternative update method to up-
+date different modules, i.e., first update the locally preserved user
+embedding module Q and rating prediction module S to adapt the
+recommendation model with the global item embedding, and then
+update the local item embedding P with the tuned Q and S. The
+𝑡-th update step is formulated as,
+(𝑞𝑡 𝑢,𝑠𝑡 𝑢) := (𝑞𝑡−1 𝑢 ,𝑠𝑡−1 𝑢 )−𝜂1𝜕(𝑞𝑡 −1𝑢 ,𝑠𝑡 −1𝑢 )L𝑡𝑜𝑡𝑎𝑙
+𝑝𝑡 𝑢 := 𝑝𝑡−1 𝑢 −𝜂2𝜕𝑝𝑡 −1𝑢 L𝑡𝑜𝑡𝑎𝑙 (11)
+where 𝜂1 and 𝜂2 are the parameter update learning rate for modules
+Q and S, and module P, respectively.
+4.2.3 Overall optimization objective. Under the FL setting, we re-
+gard each user as a client 𝑢, who trains a local recommendation
+model F𝜃 based on private dataset 𝐷𝑢. To sum up, we formulate
+the proposed IFedRec as the below bi-level optimization problem,
+min
+{𝑝𝑢 ,𝑞𝑢 ,𝑠𝑢 }𝑛 𝑢=1
+𝑛∑︁
+𝑢=1
+L𝑢(Y𝑢 ; 𝑝𝑢,𝑞𝑢,𝑠𝑢)+𝜆R(𝑝𝑢,𝑟)
+𝑠.𝑡. 𝑟 := M𝜙(X𝑤𝑎𝑟𝑚)
+(12)
+where 𝑛 is the number of clients. The L𝑢 is the supervised loss of
+the 𝑢-th client. 𝑝𝑢, 𝑞𝑢, and 𝑠𝑢 are item embedding, user embedding,
+and rating prediction module parameters, respectively. R(·,·) is the
+regularization term and 𝜆 is the regularization coefficient. The 𝑟
+is learned by the meta attribute network M𝜙 with item attributes
+X𝑤𝑎𝑟𝑚 as input. Particularly, we aggregate the clients’ item em-
+beddings to achieve global item embedding 𝑝 and take it as the
+supervision to optimize the meta attribute network on the server.
+We summarize the optimization procedure on the warm items set
+into Algorithm 1 in Appendix B
+4.3 Inference on the Cold Items
+During the learning phase, the system is optimized with the warm
+items and the learned model can be used for inferring cold item
+recommendations. When new items I𝑐𝑜𝑙𝑑 come, the server first
+calculates the item attribute representation 𝑟𝑐𝑜𝑙𝑑 via the meta at-
+tribute network. Then, the clients can combine 𝑟𝑐𝑜𝑙𝑑 with the locally
+preserved user embedding Q and rating prediction module S to
+make personalized recommendations.
+4.4 Privacy-Protection Enhanced IFedRec with
+Local Differential Privacy
+To further enhance the privacy-protection, we can integrate privacy-
+preserving techniques into FL optimization framework, such as
+Differential Privacy [7] and Homomorphic Encryption [2], and the
+key idea is to prevent the server from inferring the client private
+information through the received model parameters. In our method,
+each client uploads the item embedding module to the server for
+exchanging common information, which may be maliciously used
+to infer sensitive user information. To handle the issue, we present a
+privacy-protection enhanced IFedRec by equipping it with the local
+Differential Privacy technique. Particularly, each client 𝑢 adds a
+zero-mean Laplacian noise to the item embedding before uploaded
+to the server, which can be formulated as,
+𝑝𝑢 = 𝑝𝑢 +𝐿𝑎𝑝𝑙𝑎𝑐𝑒(0,𝛿) (13)
+where 𝛿 is the noise strength. As a result, the server receives an
+encrypted item embedding from clients, which reduces the risk of
+user privacy exposure.
+5 EXPERIMENT
+In this section, we conduct experiments to evaluate our method
+and explore the following research questions:
+Q1: How does IFedRec perform compared with the federated models
+and the state-of-the-art centralized models?
+Q2: Why does IFedRec work well on cold-item recommendation?
+Q3: How do the key hyper-parameters impact the performance?
+Q4: How well does IFedRec converge w.r.t. the client’s amount?
+Q5: How does IFedRec perform under noise injection?
+5.1 Datasets
+We evaluate the proposed IFedRec on two cold-start recommenda-
+tion benchmark datasets, i.e., CiteULike [33] and XING [1], which
+have rich item attribute information. Particularly, we extract three
+dataset subsets from the original XING dataset according to user
+amount and mark them as XING-5000, XING-10000 and XING-
+20000, respectively. For a fair comparison, we follow the warm
+items and cold items division of [47]. For CiteULike, we select 80%
+items as the warm items, which serve as the training set to learn
+the model, and keep the other items as cold items. Then, we sample
+30% items from the cold items as the validation set and take the
+remaining cold items as the test set. For three XING datasets, we
+divide the training set (warm items), validation set and test set (cold
+items) according to the ratio of 6:1:3. The dataset statistics and more
+descriptions about the datasets can be found in Appendix C.
+5.2 Experimental Setup
+Evaluation metrics. We adopt three ranking metrics to evalu-
+ate model performance, i.e., Precision@k, Recall@k and NDCG@k,
+which are common used evaluation metrics [6, 12, 47]. Particularly,
+we report results of 𝑘 = {20, 50, 100} in units of 1e-2 in this paper.
+Baselines. We consider two branches of baselines: federated cold-
+start recommendation methods and centralized cold-start recom-
+mendation methods. For federated methods, we compare with the
+federated multi-view matrix factorization framework FedMVMF [9],
+and we adapt two state-of-the-art FedRecSys models [25, 43] into
+the cold-start setting (CS_FedNCF and CS_PFedRec). Besides, we
+choose two representative content enhanced centralized recom-
+mendation model, i.e., VBPR [11] and DCN [35], and construct
+the federated version (FedVBPR and FedDCN) for a more com-
+prehensive comparison. For centralized methods, we survey the
+recent cold-start recommendation papers and take two latest mod-
+els (Heater [47] and GAR [6]) as our baselines. Besides, we also
+3636
+
+--- PAGE 6 ---
+WWW ’24, May 13–17, 2024, Singapore, Singapore Chunxu Zhang et al.
+Methods Metrics CiteULike XING-5000 XING-10000 XING-20000 @20 @50 @100 @20 @50 @100 @20 @50 @100 @20 @50 @100
+FedRec
+FedMVMF
+Recall 6.18 14.34 24.97 1.96 2.70 3.81 0.96 2.61 4.50 0.77 2.42 4.59
+Precision 1.57 1.48 1.30 0.77 0.46 0.36 0.52 0.55 0.48 0.51 0.66 0.62
+NDCG 5.55 10.04 14.42 2.60 1.78 1.98 1.02 1.85 2.43 0.65 1.50 2.39
+CS_FedNCF
+Recall 1.49 3.83 7.21 0.22 2.37 3.15 0.44 0.77 1.51 0.16 1.21 1.72
+Precision 0.37 0.39 0.36 0.14 0.41 0.29 0.24 0.17 0.17 0.10 0.33 0.23
+NDCG 1.76 3.16 4.38 0.26 0.96 1.20 0.37 0.42 0.67 0.16 0.67 0.93
+CS_PFedRec
+Recall 1.37 2.66 4.67 0.13 0.54 1.54 0.29 2.10 2.42 0.16 1.21 1.72
+Precision 0.33 0.25 0.24 0.09 0.13 0.18 0.19 0.44 0.26 0.19 0.33 0.23
+NDCG 1.40 1.92 2.54 0.15 0.34 0.93 0.35 1.02 0.99 0.16 0.67 0.93
+FedVBPR
+Recall 18.73 29.88 39.55 2.03 3.02 3.63 0.42 0.82 1.26 0.40 1.35 1.86
+Precision 3.75 2.46 1.66 0.78 0.56 0.36 0.24 0.19 0.14 0.27 0.36 0.24
+NDCG 13.24 16.07 17.91 0.95 1.37 1.41 0.35 0.48 0.57 0.32 0.74 0.98
+FedDCN
+Recall 1.42 3.57 6.59 0.32 0.65 1.14 0.43 0.83 1.52 0.24 0.80 1.43
+Precision 0.35 0.38 0.35 0.17 0.15 0.13 0.22 0.19 0.17 0.14 0.18 0.16
+NDCG 1.10 2.44 3.60 0.27 0.46 0.66 0.51 0.46 0.66 0.21 0.46 0.64
+Ours
+IFedNCF
+Recall 42.32 59.92 72.89 23.48 42.05 55.45 26.97 41.57 55.37 26.36 41.44 54.48
+Precision 9.70 5.80 3.65 13.66 9.55 6.37 14.38 9.02 6.06 16.25 10.23 6.75
+NDCG 34.29 37.61 38.74 20.93 27.41 29.46 21.65 24.66 27.02 21.99 25.30 27.22
+IPFedRec
+Recall 41.51 59.63 72.71 21.77 37.30 53.18 25.92 40.33 54.64 24.67 40.07 53.58
+Precision 9.48 5.81 3.67 12.75 8.76 6.12 13.84 8.77 5.97 15.29 9.92 6.66
+NDCG 33.48 37.69 39.07 19.74 24.77 28.34 20.66 23.90 26.52 20.53 24.49 26.91
+Table 1: Experimental results of the federated baselines and our method. “FedRec” denotes the federated baselines and “Ours”
+represents that we integrate two state-of-the-art federated models into our framework. The best results are bold.
+adapt two representative recommendation architectures [12, 14]
+into the cold-start setting (CS_NCF and CS_MF). More details about
+baselines can be found in Appendix D.
+Implementation details. We implement the proposed method with
+Pytorch framework [24]. Specifically, we integrate two state-of-the-
+art federated recommendation methods into our framework, named
+IFedNCF and IPFedRec, respectively. Detailed implementation and
+parameter configurations are summarized in Appendix E.
+5.3 Comparison Analysis with Baselines (Q1)
+We compare the model performance with federated baselines and
+centralized baselines, and then analyze the experimental results.
+Compared with federated cold-start baselines. As shown in
+Table 1, we have two observations:
+First, our method consistently performs much better than
+all federated baselines. Particularly, FedMVMF, CS_FedNCF, Fed-
+VBPR and FedDCN achieve better performance than CS_PFedRec.
+Recall the optimization procedure of these methods, it utilizes both
+the user-item interaction information and the item attribute in-
+formation during model’s training phase, indicating that the item
+attribute is essential for cold items recommendation. In contrast,
+CS_PFedRec only takes item attribute as the similarity measure
+to obtain cold item embedding, performs poorly in cold items rec-
+ommendation. In our method, the proposed item representation
+alignment mechanism bridges the connection between attribute
+representation learned from raw attributes and the item embedding
+learned from interaction records during optimization. As a result,
+it facilitates the meta attribute network learning latent item repre-
+sentation that depicts user preferences, and the informative item
+attribute representation is beneficial for cold item recommendation.
+Second, integrating existing FedRecSys architectures into
+our IFedRec framework (IFedNCF and IPFedRec) achieves
+outstanding performance improvement in all settings. Our
+method is a general cold-start FedRec framework, which can be eas-
+ily instantiated with existing FedRecSys architectures. Compared
+with the vanilla FedNCF and PFedRec, our IFedNCF and IPFedRec
+deploy the meta attribute network on the server side and add an
+extra item embedding regularization term on the local model’s train-
+ing, which does not change the recommendation model architecture
+and introduce no extra computational overhead for clients.
+Compared with centralized cold-start baselines. In addition to
+the federated baselines, we also conduct experiments to compare
+our model’s performance against centralized baselines. From the
+Table 2, we can see that our IFedRec achieves better perfor-
+mance than the centralized baselines on all datasets. Taking
+Heater as an example, the performance gain (@20) of our method
+on the CiteULike dataset are 13.86%, 8.74% and 9.34% on three eval-
+uation metrics, respectively. A similar performance gain trend is
+also shown in other three datasets. We analyze the reason from two
+aspects: First, for centralized models, all users share the same mod-
+ule parameters in the system. In comparison, our method preserves
+user embedding and rating prediction modules as personalized
+components, which is helpful in capturing user preferences and
+promoting personalized recommendations. Second, compared with
+centralized models, there are more parameters in our method, which
+enables the system to possess a stronger representation capacity,
+allowing it to better capture complex patterns and features present
+in the data and achieve better performance.
+5.4 Ablation Studies (Q2)
+We design model variants to explore the effectiveness of the key
+modules in our method. For a thorough analysis, we conduct ex-
+periments based on IFedNCF and IPFedRec on four datasets and
+report the results of @20 on three metrics.
+3637
+
+--- PAGE 7 ---
+When Federated Recommendation Meets Cold-Start Problem: Separating Item Attributes and User Interactions WWW ’24, May 13–17, 2024, Singapore, Singapore
+Methods Metrics CiteULike XING-5000 XING-10000 XING-20000 @20 @50 @100 @20 @50 @100 @20 @50 @100 @20 @50 @100
+CenRec
+Heater
+Recall 37.17 55.13 68.52 14.51 16.09 18.16 16.60 19.48 22.48 16.94 19.74 22.55
+Precision 8.92 5.50 3.52 5.70 2.69 1.60 8.73 4.19 2.44 8.86 4.21 2.43
+NDCG 31.36 35.95 37.68 8.97 7.78 7.48 14.00 12.06 11.13 13.18 11.32 10.66
+GAR
+Recall 5.45 8.81 13.07 1.44 3.22 5.49 0.74 3.38 6.16 0.85 2.87 6.11
+Precision 1.42 0.91 0.66 0.69 0.55 0.46 0.37 0.67 0.62 0.45 0.51 0.39
+NDCG 3.43 4.42 5.48 0.89 1.57 2.32 0.80 1.86 2.87 0.85 2.02 2.97
+CS_NCF
+Recall 29.41 46.43 61.85 18.42 32.03 45.19 21.80 35.26 47.54 19.65 33.00 45.98
+Precision 7.06 4.70 3.18 10.76 7.49 5.28 11.72 7.68 5.22 12.09 8.09 5.65
+NDCG 24.93 30.52 33.71 16.38 20.85 23.88 17.58 20.98 23.32 15.91 19.76 22.72
+CS_MF
+Recall 1.01 2.30 4.32 0.48 1.04 1.99 0.36 0.89 1.78 0.41 0.93 1.73
+Precision 0.25 0.24 0.23 0.24 0.22 0.22 0.20 0.32 0.40 0.26 0.24 0.22
+NDCG 0.87 1.62 2.59 0.36 0.59 0.97 0.30 0.54 0.88 0.35 0.58 0.87
+Ours
+IFedNCF
+Recall 42.32 59.92 72.89 23.48 42.05 55.45 26.97 41.57 55.37 26.36 41.44 54.48
+Precision 9.70 5.80 3.65 13.66 9.55 6.37 14.38 9.02 6.06 16.25 10.23 6.75
+NDCG 34.29 37.61 38.74 20.93 27.41 29.46 21.65 24.66 27.02 21.99 25.30 27.22
+IPFedRec
+Recall 41.51 59.63 72.71 21.77 37.30 53.18 25.92 40.33 54.64 24.67 40.07 53.58
+Precision 9.48 5.81 3.67 12.75 8.76 6.12 13.84 8.77 5.97 15.29 9.92 6.66
+NDCG 33.48 37.69 39.07 19.74 24.77 28.34 20.66 23.90 26.52 20.53 24.49 26.91
+Table 2: Experimental results of the centralized baselines and our method. “CenRec" denotes the centralized baseline sand
+“Ours” represents that we integrate two state-of-the-art federated models into our framework. The best results are bold.
+Methods CiteULike XING-5000 XING-10000 XING-20000 Recall Precision NDCG Recall Precision NDCG Recall Precision NDCG Recall Precision NDCG
+IFedNCF 42.32 9.70 34.29 23.48 13.66 20.93 26.97 14.38 21.65 26.36 16.25 21.99
+w/ LAN 38.73 9.01 31.60 1.59 0.67 0.85 0.86 0.47 0.79 1.54 0.91 1.35
+w/o ISAM 0.85 0.22 0.79 0.55 0.17 0.25 0.32 0.19 0.27 0.25 0.15 0.20
+IPFedRec 41.51 9.48 33.48 21.77 12.75 19.74 25.92 13.84 20.66 24.67 15.29 20.53
+w/ LAN 38.73 8.93 31.27 2.00 0.77 0.95 0.58 0.36 0.53 0.18 0.10 0.12
+w/o ISAM 1.05 0.26 1.03 0.27 0.15 0.21 0.42 0.24 0.38 0.46 0.27 0.39
+Table 3: Ablation study for IFedRec. “w/ LAN” denotes that we deploy the local attribute network on the client. “w/o IRAM"
+means to remove the item representation alignment mechanism from our method. We show the results on @20 metrics.
+Integrate the attribute network into the local recommendation
+model. To give a more thorough understanding for the cold-start
+federated recommendation model construction, we build a model
+variant by deploying the attribute network on each client, named
+“w/ LAN”. Particularly, the local recommendation model replace the
+item embedding module with the attribute network which takes
+the item attributes as input. As shown in Table 3, we can see that
+our method achieves superior performance than the model variant.
+Compared with it, our IFedRec learns two item representations
+which enhance the system’s ability to identify different items. By
+effectively learning the item attribute representations, the system
+can better understand the inherent item characteristics, such as
+item similarities and item-item relationships, which in turn lead to
+more accurate recommendations that align with users’ preferences.
+In addition, our IFedRec maintains the raw item attributes on the
+server to avert the potential damage from malicious exploitation.
+Remove the item representation alignment mechanism from
+IFedRec. To verify the efficacy of our proposed item representa-
+tion alignment mechanism for the cold-start recommendation, we
+construct a variant “w/o IRAM” by removing it from our method.
+Hence, the learning process of the model is modified as: First, the
+system optimizes a federated recommendation model whose on-
+device model is trained with only the recommendation loss. Second,
+the attribute network on the server is initialized with random pa-
+rameters and never updated. As in Table 3, removing the item
+representation alignment mechanism from our method degrades
+the performance significantly. In our method, by aligning two item
+representations, the client achieves a more comprehensive item em-
+bedding enhanced with attribute representation, which promotes
+local recommendation model training. Besides, the meta attribute
+network trained with the item embedding can absorb the user pref-
+erences towards items, facilitating the cold item recommendation.
+5.5 Impact of Hyper-parameters (Q3)
+In this section, we study the impact of two key hyper-parameters
+of IFedRec: the coefficient 𝜆 of item attribute representation reg-
+ularization on the client and the training epochs 𝐸1 of the meta
+attribute network on the server. Particularly, we take the CiteULike
+dataset as an example and conduct experiments based on IFedNCF
+and IPFedRec. Due to limited space, we summarize the results in the
+main text and detailed configurations can be found in Appendix F.
+Regularization coefficient 𝜆. As shown in Figure 3, we can see
+that: The performance change trends of IFedNCF and IPFedRec are
+similar, i.e., as the coefficient increases, the performance first gets
+better and then decreases. When the regularization coefficient is
+large, the local recommendation model is injected with too much
+3638
+
+--- PAGE 8 ---
+WWW ’24, May 13–17, 2024, Singapore, Singapore Chunxu Zhang et al.
+       
+5HJXODUL]DWLRQFRHIILFLHQW
+
+
+
+
+
+
+
+5HFDOO
+D,)HG1&)
+#
+#
+#
+       
+5HJXODUL]DWLRQFRHIILFLHQW
+
+
+
+
+
+
+5HFDOO
+E,3)HG5HF
+#
+#
+#
+Figure 3: Impact of the regularization coefficient. The hor-
+izontal axis is the value of the regularization coefficient 𝜆,
+and the vertical axis is the Recall metric.
+         
+6HUYHUWUDLQLQJHSRFK
+
+
+
+
+
+5HFDOO#
+D,)HG1&)
+         
+6HUYHUWUDLQLQJHSRFK
+
+
+
+
+
+5HFDOO#
+E,3)HG5HF
+Figure 4: Impact of the meta attribute network training epoch.
+The horizontal axis is the value of meta attribute network
+training epoch 𝐸1, and the vertical axis is the Recall@20.
+globally learned item attribute representation information, which
+interferes with the local model’s learning from user preference.
+As a result, the local item embedding is biased and cannot well
+characterize user personalization, which leads to a decrease in
+model performance. The optimal regularization coefficient values
+for IFedNCF and IPFedRec appear in 1.0 and 10.0, respectively.
+Meta attribute network training epoch 𝑬1. As shown in Figure 4,
+we find that the performance of IFedNCF is slightly improved as the
+server training epochs increase. For the IPFedRec, the model gets
+the best performance when 𝐸1 = 1. Hence, one-step optimization
+is enough to achieve satisfactory performance, which is efficient
+without much computational overhead.
+5.6 Convergence with Clients Amount (Q4)
+In this section, we investigate the convergence of our proposed
+IFedRec. Due to limited space, here we summarize the results and
+conclusions briefly and more details can be found in Appendix G.
+As shown in Figure 5, our method can achieve outstanding per-
+formance at a small sampling ratio, e.g., IPFedRec gets 0.4035 on
+Recall@20, which also outperforms other baselines. On the other
+hand, more clients participating in a communication round would
+accelerate model convergence. In summary, IFedRec supports the
+FedRecSys to optimize with insufficient client participation, which
+is common in physical scenarios.
+5.7 Privacy-Protection Enhanced IFedRec (Q5)
+In this section, we investigate the performance of our IFedRec
+enhanced with the local Differential Privacy technique. Particularly,
+we set the Laplacian noise strength from 0.1 to 0.5 with an interval
+of 0.1 and also conduct the experiment on the CiteULike dataset.
+    
+D,)HG1&)
+
+
+
+
+
+5RXQGV
+
+
+
+
+
+3HUIRUPDQFH
+5HFDOO#
+3UHFLVLRQ#
+1'&*#
+    
+E,3)HG5HF
+
+
+
+
+
+5RXQGV
+
+
+
+
+
+3HUIRUPDQFH
+5HFDOO#
+3UHFLVLRQ#
+1'&*#
+Figure 5: Convergence analysis about the client amount par-
+ticipated in each communication round. The horizontal axis
+is the client sampling ratio, and the left vertical axis is the
+number of communication rounds, the right vertical axis is
+model performance on three metrics.
+Metho
+ds Metrics Noise
+strength 𝛿
+0 0.1 0.2 0.3 0.4 0.5
+IFe
+dNCF
+Re
+call 42.32 41.81 41.87 41.23 41.09 40.84
+Precision 9.70 9.66 9.59 9.32 9.08 8.79
+NDCG 34.29 33.83 33.62 33.15 33.16 32.86
+IPFe
+dRec
+Re
+call 41.51 41.10 40.48 40.11 40.57 39.52
+Precision 9.48 9.49 9.31 9.49 9.45 9.03
+NDCG 33.48 33.50 33.30 32.68 32.13 31.49
+Table 4: Results of privacy-protection IFedRec with various
+Laplacian noise strength 𝝀.
+We give the experimental results of IFedNCF and IPFedRec of @20
+on three metrics. As shown in Table 4, model performance degrades
+as the noise strength 𝛿 increases, while the performance drop is
+slight if 𝛿 is not too large. Hence, a moderate noise strength, e.g., 0.2
+is desirable to achieve a good trade-off between model performance
+and privacy protection ability.
+6 CONCLUSION
+In this paper, we introduce IFedRec, the first effort that addresses
+the new items recommendation scenario in the federated setting.
+Our two-phase learning framework enables the learning of two
+item representations to protect private user interaction data while
+preserving item attributes on the server. The proposed item repre-
+sentation alignment mechanism maintains the correlations between
+item attributes and user preferences. Then, the cold item could be
+inferred by the item attribute representations learned by the server.
+Extensive experiments and in-depth analysis demonstrate the re-
+markable performance improvement of our model compared to
+state-of-the-art baselines, particularly in learning cold items. As
+a general cold-start recommendation framework, IFedRec can be
+easily combined with existing techniques to explore additional sce-
+narios, such as recommendation diversity and fair recommendation.
+ACKNOWLEDGMENTS
+Chunxu Zhang and Bo Yang are supported by the National Key R&D
+Program of China under Grant No. 2021ZD0112500; the National
+Natural Science Foundation of China under Grant Nos. U22A2098,
+62172185, 62206105 and 62202200; the Fundamental Research Funds
+for the Central Universities, JLU. We would like to appreciate Prof.
+Xiangyu Zhao of City University of Hong Kong for his invaluable
+contributions, guidance, and support, which greatly enhanced the
+quality of this paper.
+3639
+
+--- PAGE 9 ---
+When Federated Recommendation Meets Cold-Start Problem: Separating Item Attributes and User Interactions WWW ’24, May 13–17, 2024, Singapore, Singapore
+REFERENCES
+[1] Fabian Abel, Yashar Deldjoo, Mehdi Elahi, and Daniel Kohlsdorf. 2017. Recsys
+challenge 2017: Offline and online evaluation. In Proceedings of the eleventh acm
+conference on recommender systems. 372–373.
+[2] Abbas Acar, Hidayet Aksu, A Selcuk Uluagac, and Mauro Conti. 2018. A survey on
+homomorphic encryption schemes: Theory and implementation. ACM Computing
+Surveys (Csur) 51, 4 (2018), 1–35.
+[3] Muhammad Ammad-Ud-Din, Elena Ivannikova, Suleiman A Khan, Were Oyomno,
+Qiang Fu, Kuan Eeik Tan, and Adrian Flanagan. 2019. Federated collaborative
+filtering for privacy-preserving personalized recommendation system. arXiv
+preprint arXiv:1901.09888 (2019).
+[4] Fahad Anwaar, Naima Iltaf, Hammad Afzal, and Raheel Nawaz. 2018. HRS-CE: A
+hybrid framework to integrate content embeddings in recommender systems for
+cold start items. Journal of computational science 29 (2018), 9–18.
+[5] Di Chai, Leye Wang, Kai Chen, and Qiang Yang. 2020. Secure federated matrix
+factorization. IEEE Intelligent Systems 36, 5 (2020), 11–20.
+[6] Hao Chen, Zefan Wang, Feiran Huang, Xiao Huang, Yue Xu, Yishi Lin, Peng
+He, and Zhoujun Li. 2022. Generative adversarial framework for cold-start item
+recommendation. In Proceedings of the 45th International ACM SIGIR Conference
+on Research and Development in Information Retrieval. 2565–2571.
+[7] Woo-Seok Choi, Matthew Tomei, Jose Rodrigo Sanchez Vicarte, Pavan Kumar
+Hanumolu, and Rakesh Kumar. 2018. Guaranteeing local differential privacy on
+ultra-low-power systems. In 2018 ACM/IEEE 45th Annual International Symposium
+on Computer Architecture (ISCA). IEEE, 561–574.
+[8] Yongjie Du, Deyun Zhou, Yu Xie, Jiao Shi, and Maoguo Gong. 2021. Federated
+matrix factorization for privacy-preserving recommender systems. Applied Soft
+Computing 111 (2021), 107700.
+[9] Adrian Flanagan, Were Oyomno, Alexander Grigorievskiy, Kuan E Tan,
+Suleiman A Khan, and Muhammad Ammad-Ud-Din. 2021. Federated multi-view
+matrix factorization for personalized recommendations. In Machine Learning
+and Knowledge Discovery in Databases: European Conference, ECML PKDD 2020,
+Ghent, Belgium, September 14–18, 2020, Proceedings, Part II. Springer, 324–347.
+[10] Wenjing Fu, Zhaohui Peng, Senzhang Wang, Yang Xu, and Jin Li. 2019. Deeply
+fusing reviews and contents for cold start users in cross-domain recommendation
+systems. In Proceedings of the AAAI Conference on Artificial Intelligence, Vol. 33.
+94–101.
+[11] Ruining He and Julian McAuley. 2016. VBPR: visual bayesian personalized
+ranking from implicit feedback. In Proceedings of the AAAI conference on artificial
+intelligence, Vol. 30.
+[12] Xiangnan He, Lizi Liao, Hanwang Zhang, Liqiang Nie, Xia Hu, and Tat-Seng
+Chua. 2017. Neural collaborative filtering. In Proceedings of the 26th international
+conference on world wide web. 173–182.
+[13] Mubashir Imran, Hongzhi Yin, Tong Chen, Quoc Viet Hung Nguyen, Alexander
+Zhou, and Kai Zheng. 2023. ReFRS: Resource-efficient federated recommender
+system for dynamic and diversified user preferences. ACM Transactions on
+Information Systems 41, 3 (2023), 1–30.
+[14] Yehuda Koren, Robert Bell, and Chris Volinsky. 2009. Matrix factorization tech-
+niques for recommender systems. Computer 42, 8 (2009), 30–37.
+[15] Hoyeop Lee, Jinbae Im, Seongwon Jang, Hyunsouk Cho, and Sehee Chung. 2019.
+Melu: Meta-learned user preference estimator for cold-start recommendation.
+In Proceedings of the 25th ACM SIGKDD International Conference on Knowledge
+Discovery & Data Mining. 1073–1082.
+[16] Shuangtong Li, Tianyi Zhou, Xinmei Tian, and Dacheng Tao. 2022. Learning to
+collaborate in decentralized learning of personalized models. In Proceedings of
+the IEEE/CVF Conference on Computer Vision and Pattern Recognition. 9766–9775.
+[17] Zhiwei Li, Guodong Long, and Tianyi Zhou. 2023. Federated Recommendation
+with Additive Personalization. arXiv preprint arXiv:2301.09109 (2023).
+[18] Zhuoran Liu and Martha Larson. 2021. Adversarial item promotion: Vulnerabili-
+ties at the core of top-n recommenders that use images to address cold start. In
+Proceedings of the Web Conference 2021. 3590–3602.
+[19] Zhiwei Liu, Liangwei Yang, Ziwei Fan, Hao Peng, and Philip S Yu. 2022. Feder-
+ated social recommendation with graph neural network. ACM Transactions on
+Intelligent Systems and Technology (TIST) 13, 4 (2022), 1–24.
+[20] Guodong Long, Ming Xie, Tao Shen, Tianyi Zhou, Xianzhi Wang, and Jing Jiang.
+2023. Multi-center federated learning: clients clustering for better personalization.
+World Wide Web 26, 1 (2023), 481–500.
+[21] Jie Ma, Tianyi Zhou, Guodong Long, Jing Jiang, and Chengqi Zhang. 2023. Struc-
+tured Federated Learning through Clustered Additive Modeling. In Thirty-seventh
+Conference on Neural Information Processing Systems.
+[22] Brendan McMahan, Eider Moore, Daniel Ramage, Seth Hampson, and
+Blaise Aguera y Arcas. 2017. Communication-efficient learning of deep net-
+works from decentralized data. In Artificial Intelligence and Statistics. PMLR,
+1273–1282.
+[23] Khalil Muhammad, Qinqin Wang, Diarmuid O’Reilly-Morgan, Elias Tragos, Barry
+Smyth, Neil Hurley, James Geraci, and Aonghus Lawlor. 2020. Fedfast: Going
+beyond average for faster training of federated recommender systems. In Proceed-
+ings of the 26th ACM SIGKDD International Conference on Knowledge Discovery &
+Data Mining. 1234–1242.
+[24] Adam Paszke, Sam Gross, Soumith Chintala, Gregory Chanan, Edward Yang,
+Zachary DeVito, Zeming Lin, Alban Desmaison, Luca Antiga, and Adam Lerer.
+2017. Automatic differentiation in pytorch. (2017).
+[25] Vasileios Perifanis and Pavlos S Efraimidis. 2022. Federated neural collaborative
+filtering. Knowledge-Based Systems 242 (2022), 108441.
+[26] Liang Qu, Ningzhi Tang, Ruiqi Zheng, Quoc Viet Hung Nguyen, Zi Huang, Yuhui
+Shi, and Hongzhi Yin. 2023. Semi-decentralized Federated Ego Graph Learning
+for Recommendation. arXiv preprint arXiv:2302.10900 (2023).
+[27] Karan Singhal, Hakim Sidahmed, Zachary Garrett, Shanshan Wu, John Rush,
+and Sushant Prakash. 2021. Federated reconstruction: Partially local federated
+learning. Advances in Neural Information Processing Systems 34 (2021), 11220–
+11232.
+[28] Yue Tan, Yixin Liu, Guodong Long, Jing Jiang, Qinghua Lu, and Chengqi Zhang.
+2023. Federated learning on non-iid graphs via structural knowledge sharing. In
+Proceedings of the AAAI conference on artificial intelligence, Vol. 37. 9953–9961.
+[29] Paul Voigt and Axel Von dem Bussche. 2017. The eu general data protection reg-
+ulation (gdpr). A Practical Guide, 1st Ed., Cham: Springer International Publishing
+10, 3152676 (2017), 10–5555.
+[30] Maksims Volkovs, Guangwei Yu, and Tomi Poutanen. 2017. Dropoutnet: Ad-
+dressing cold start in recommender systems. Advances in neural information
+processing systems 30 (2017).
+[31] Maksims Volkovs, Guang Wei Yu, and Tomi Poutanen. 2017. Content-based
+neighbor models for cold start in recommender systems. In Proceedings of the
+Recommender Systems Challenge 2017. 1–6.
+[32] Omar Abdel Wahab, Gaith Rjoub, Jamal Bentahar, and Robin Cohen. 2022. Feder-
+ated against the cold: A trust-based federated learning approach to counter the
+cold start problem in recommendation systems. Information Sciences 601 (2022),
+189–206.
+[33] Chong Wang and David M Blei. 2011. Collaborative topic modeling for recom-
+mending scientific articles. In Proceedings of the 17th ACM SIGKDD international
+conference on Knowledge discovery and data mining. 448–456.
+[34] Qinyong Wang, Hongzhi Yin, Tong Chen, Junliang Yu, Alexander Zhou, and
+Xiangliang Zhang. 2021. Fast-adapting and privacy-preserving federated recom-
+mender system. The VLDB Journal (2021), 1–20.
+[35] Ruoxi Wang, Bin Fu, Gang Fu, and Mingliang Wang. 2017. Deep & cross network
+for ad click predictions. In Proceedings of the ADKDD’17. 1–7.
+[36] Jian Wei, Jianhua He, Kai Chen, Yi Zhou, and Zuoyin Tang. 2017. Collaborative
+filtering and deep learning based recommendation system for cold start items.
+Expert Systems with Applications 69 (2017), 29–39.
+[37] Yinwei Wei, Xiang Wang, Qi Li, Liqiang Nie, Yan Li, Xuanping Li, and Tat-Seng
+Chua. 2021. Contrastive learning for cold-start recommendation. In Proceedings
+of the 29th ACM International Conference on Multimedia. 5382–5390.
+[38] Chuhan Wu, Fangzhao Wu, Lingjuan Lyu, Tao Qi, Yongfeng Huang, and Xing
+Xie. 2022. A federated graph neural network framework for privacy-preserving
+personalization. Nature Communications 13, 1 (2022), 3091.
+[39] Peng Yan and Guodong Long. 2023. Personalization Disentanglement for Feder-
+ated Learning. arXiv preprint arXiv:2306.03570 (2023).
+[40] Wei Yuan, Chaoqun Yang, Quoc Viet Hung Nguyen, Lizhen Cui, Tieke He, and
+Hongzhi Yin. 2023. Interaction-level membership inference attack against feder-
+ated recommender systems. arXiv preprint arXiv:2301.10964 (2023).
+[41] Wei Yuan, Hongzhi Yin, Fangzhao Wu, Shijie Zhang, Tieke He, and Hao Wang.
+2023. Federated unlearning for on-device recommendation. In Proceedings of the
+Sixteenth ACM International Conference on Web Search and Data Mining. 393–401.
+[42] Chunxu Zhang, Guodong Long, Tianyi Zhou, Peng Yan, Zijjian Zhang, and Bo
+Yang. 2023. Graph-guided Personalization for Federated Recommendation. arXiv
+preprint arXiv:2305.07866 (2023).
+[43] Chunxu Zhang, Guodong Long, Tianyi Zhou, Peng Yan, Zijian Zhang, Chengqi
+Zhang, and Bo Yang. 2023. Dual Personalization on Federated Recommendation.
+arXiv preprint arXiv:2301.08143 (2023).
+[44] Shuai Zhang, Lina Yao, Aixin Sun, and Yi Tay. 2019. Deep Learning Based
+Recommender System: A Survey and New Perspectives. ACM Comput. Surv. 52,
+1, Article 5 (feb 2019), 38 pages. https://doi.org/10.1145/3285029
+[45] Shijie Zhang, Hongzhi Yin, Tong Chen, Zi Huang, Quoc Viet Hung Nguyen,
+and Lizhen Cui. 2022. Pipattack: Poisoning federated recommender systems for
+manipulating item promotion. In Proceedings of the Fifteenth ACM International
+Conference on Web Search and Data Mining. 1415–1423.
+[46] Zhihui Zhou, Lilin Zhang, and Ning Yang. 2023. Contrastive Collaborative
+Filtering for Cold-Start Item Recommendation. In Proceedings of the ACM Web
+Conference 2023, WWW 2023, Austin, TX, USA, 30 April 2023 - 4 May 2023, Ying
+Ding, Jie Tang, Juan F. Sequeda, Lora Aroyo, Carlos Castillo, and Geert-Jan
+Houben (Eds.). ACM, 928–937. https://doi.org/10.1145/3543507.3583286
+[47] Ziwei Zhu, Shahin Sefati, Parsa Saadatpanah, and James Caverlee. 2020. Recom-
+mendation for new users and new items via randomized training and mixture-
+of-experts transformation. In Proceedings of the 43rd International ACM SIGIR
+Conference on Research and Development in Information Retrieval. 1121–1130.
+3640
+
+--- PAGE 10 ---
+WWW ’24, May 13–17, 2024, Singapore, Singapore Chunxu Zhang et al.
+A NOTATIONS
+We summarize the notations in the following Table 5.
+NotationNotationNotation DescriptionsDescriptionsDescriptions
+U The user set
+𝑛 The number of users
+I𝑤𝑎𝑟𝑚 The warm item set
+I𝑢 The interacted warm item set of user 𝑢
+I−𝑢 The negative warm item set of user 𝑢
+𝑚 The number of warm items
+I𝑐𝑜𝑙𝑑 The cold item set
+X𝑤𝑎𝑟𝑚 The attribute matrix of warm items
+X𝑐𝑜𝑙𝑑 The attribute matrix of cold items
+Y𝑤𝑎𝑟𝑚𝑢 The user 𝑢’s interaction records on warm items
+Y𝑐𝑜𝑙𝑑𝑢 The user 𝑢’s interaction records on cold items
+bY𝑢𝑣 The model prediction of user 𝑢 about item 𝑣
+F𝜃 The federated cold-start recommendation model
+P, Q, S The item embedding module, user embedding module,
+and rating prediction module
+𝜃=(𝑝,𝑞,𝑠) Model parameters
+M𝜙 The meta attribute network
+𝑟𝑣 The attribution representation of item 𝑣
+L(𝑝; 𝜙) The loss function of meta attribute network
+L𝑢(Y𝑢𝑣; 𝜃𝑢)The loss function of user 𝑢’s recommendation model
+L𝑡𝑜𝑡𝑎𝑙 The overall loss function of user 𝑢’s recommendation
+model with regularizer
+Table 5: Notation table.
+B ALGORITHMS
+We summarize the optimization procedure on the warm items set
+into Algorithm 1.
+C DATESETS
+We introduce the datasets below and the detailed statistics are
+summarized in Table 6.
+CiteULike is collected from an article recommendation service
+platform, where the registered users create personal citation li-
+braries recording interested articles. There are 5, 551 users, 16, 980
+articles and 204, 986 user-article interactions in the dataset. Each
+article has a title and abstract, which can be utilized as the auxiliary
+item information. Following the preprocess procedure of [30, 47],
+we first calculate the tf-idf to generate an 8, 000 dimension attribute
+vector for each item, and then utilize SVD to reduce the dimensions
+to 300. Hence, we obtain a 16, 980 × 300 item attribute matrix X.
+XING is collected from the ACM RecSys 2017 Challenge, which
+has 106, 881 users, 20, 519 items and 4, 306, 183 user-item interac-
+tions. Each item has a 2, 738-dimensional attribute. Particularly, we
+conduct three subsets by sampling different user population sizes,
+i.e., 5, 000, 10, 000 and 20, 000. The items amount of three subset are
+18, 769, 20, 256 and 20, 510, and the total interactions are 191, 603,
+383, 156 and 768, 471, respectively.
+D BASELINES
+We introduce the details about baselines as follows:
+• Heater [47]: This method first pretrains a collaborative filter-
+ing model with user-item rating information to obtain user em-
+bedding and item embedding. Then, it trains a recommenda-
+tion model based on user/item attributes by regularizing the
+distance between pretrained user/item embedding and learned
+latent user/item representation.
+• GAR [6]: This method presents a generative adversarial recom-
+mendation model architecture. A generator takes item attributes
+as input and learns the latent item representation, and a recom-
+mender takes the pretrained embeddings as input and predicts
+rating. The model is optimized by an adversarial loss between
+the generator and recommender.
+• CS_NCF: We replace the item embedding module of NCF [12]
+with a one-layer MLP to learn latent item representation with
+item attributes and keep other details unchanged. When new
+items come, each user makes recommendations with their raw
+attributes based on the trained model.
+• CS_MF: We first train MF [14] with the warm items. For the cold
+item, we find the top-k similar warm items by calculating the
+item-item attribute similarity, and then take the averaged trained
+top-k warm item embeddings as the cold item representation to
+make a prediction based on the trained user embeddings.
+• FedMVMF [9]: This is a matrix factorization method based on
+multiple data sources, i.e., user-item interaction information and
+item attribute information. Particularly, each user maintains the
+user embedding locally and other model parameters are updated
+on the server.
+• CS_FedNCF: We adapt the FedNCF [25] into cold-start setting by
+replacing the item embedding module with a one-layer MLP and
+keep other details unchanged. The cold item recommendation
+method is the same as used in CS_NCF.
+• CS_PFedRec: We first train PFedRec [43] with the warm items.
+For the cold items, we adopt the same prediction method as in
+CS_MF.
+• FedVBPR: VBPR model [11] is a content enhanced recommen-
+dation model, which integrates the visual item features into the
+model to heighten the collaborative filtering framework. We
+adapt it into the federated learning framework and obtain Fed-
+VBPR.
+• FedDCN: DCN is a deep and cross network architecture, which
+can capture the complex interactions across multiple item fea-
+tures. We adapt it into the federated learning framework and
+obtain FedDCN.
+E IMPLEMENTATION DETAILS
+For a fair comparison, we set the latent representation dimension as
+200 and the mini-batch size as 256 for all methods. For the learning
+rate hyper-parameter, we tune it via grid search on the validation
+set. Besides, we resample negative items in each epoch/round and
+set the sampling ratio as 5 for all methods. For our method, we
+instantiate IFedRec with two representative FedRecSys architec-
+tures, i.e., FedNCF and PFedRec, and obtain IFedNCF and IPFedRec,
+respectively. For IFedNCF, we take a two-layer MLP as the rating
+prediction module. For IPFedRec, we set a one-layer MLP as the
+rating prediction module following the original paper. On the server
+side, we deploy a one-layer MLP as the meta attribute network,
+3641
+
+--- PAGE 11 ---
+When Federated Recommendation Meets Cold-Start Problem: Separating Item Attributes and User Interactions WWW ’24, May 13–17, 2024, Singapore, Singapore
+Training Validation Test
+#users #items #interactions sparsity #users #items #interactions #users #items #interactions
+CiteULike 5,551 13,584 164,210 0.22% 5,551 1,018 13,037 5,551 2,378 27,739
+XING-5000 5,000 11,261 117,608 0.21% 5,000 1,878 56,465 5,000 5,630 17,530
+XING-10000 10,000 12,153 230,765 0.19% 10,000 2,027 110,731 10,000 6,076 41,660
+XING-20000 20,000 12,306 444,199 0.18% 20,000 2,051 251,735 20,000 6,153 72,537
+Table 6: Statistics of four cold-start recommendation datasets. The items are divided into three subsets, where items in the
+training set are warm items and others are cold items.
+Algorithm 1 Item-Guided Federated Aggregation for Cold-Start
+Recommendation - Learning on the Warm Items
+ServerExecute:
+1: Initialize item embedding module parameter
+2: Initialize meta attribute network parameter
+3: for each round 𝑡 = 1, 2,... do
+4: for 𝑒 from 1 to 𝐸1 do
+5: Compute L(𝑝𝑡 ; 𝜙) with Eq. (5)
+6: Update 𝜙𝑡 with Eq. (6)
+7: end for
+8: Compute warm items representation 𝑟𝑡𝑤𝑎𝑟𝑚 with Eq. (4)
+9: 𝑆𝑡 ← (select a client subset randomly from all 𝑛 clients
+with sampling ratio 𝛼)
+10: for each client 𝑢 ∈𝑆𝑡 in parallel do
+11: 𝑝𝑡+1𝑢 ← ClientUpdate(𝑡,𝑢,𝑝𝑡,𝑟𝑡𝑤𝑎𝑟𝑚)
+12: end for
+13: Aggregate global item embedding 𝑝𝑡+1 with Eq. (3)
+14: end for
+ClientUpdate(𝒕, 𝒖, 𝒑, 𝒓):
+1: Initialize 𝑝𝑢 with 𝑝
+2: if 𝑡 = 1 then
+3: Initialize user embedding module parameter 𝑞𝑢
+4: Initialize rating prediction module parameter 𝑠𝑢
+5: else
+6: Initialize 𝑞𝑢 and 𝑠𝑢 with the latest updates
+7: Count all uninteracted items set I−𝑢 with Eq. (9)
+8: Sample negative feedback 𝐷−𝑢 from I− 𝑖
+9: B← (split 𝐷𝑢 ∪𝐷−𝑢 into batches of size 𝐵)
+10: for 𝑒 from 1 to 𝐸2 do
+11: for batch 𝑏 ∈B do
+12: Compute 𝐿𝑡𝑜𝑡𝑎𝑙 with Eq. (10)
+13: Update (𝑝𝑢,𝑞𝑢,𝑠𝑢) with Eq. (11)
+14: end for
+15: end for
+16: Return 𝑝𝑢 to server
+whose input dimension is the same as the item attribute size and the
+out dimension is 200. Notably, two centralized baselines Heater and
+GAR require the pretrained collaborative filtering representations
+as model input. Hence, we train a matrix factorization model with a
+latent factor of 200. We report the average results of five repetitions
+for all experiments.
+F HYPER-PARAMETER ANALYSIS DETAILS
+F.1 Regularization term coefficient 𝜆
+During the training phase, we add the item attribute semantic rep-
+resentation as the regularization term of the local recommendation
+model by minimizing the distance between it and the local item
+embedding. According to the validation set performance, we set
+the regularization term coefficient values on IFedNCF with {0.1, 0.2,
+0.4, 0.6, 0.8, 1.0, 5.0, 10.0}, and on IPFedRec with {0.1, 0.5, 1.0, 5.0,
+10.0, 15.0, 20.0, 30.0}. For conciseness, we only report the results on
+metric Recall because the patterns on the other two metrics show
+similar results as Recall.
+F.2 Meta attribute network training epoch 𝐸1
+On the server side, we deploy a meta attribute network, which takes
+raw item attributes as input and learns the item latent representa-
+tion with the global item embedding as supervision. Particularly,
+we set the Meta attribute network training epochs from 1 to 10 with
+an interval of 1. For brevity, we report the results on Recall@20.
+G CONVERGENCE WITH CLIENTS AMOUNT
+DETAILS
+We take the CiteULike dataset as an example to conduct experi-
+ments. In federated optimization, there is a trade-off between model
+convergence efficiency and the client’s amount of participation in
+each communication round. Generally, the larger the number of
+clients sampled in a training round, the faster the federated model
+converges. In practical scenarios, due to communication overhead
+and client computation power limitations, the server usually can
+only collect a limited number of clients each time to train the model.
+Especially in the recommendation scenario, the number of clients
+is large, and it is more difficult to collect enough clients for model
+training, which poses a challenge for the FedRecSys to train the
+model with limited clients. To this end, we conduct experiments to
+simulate the setting. Particularly, we constrain the client sampling
+ratio in each communication round from 0.1 to 0.5 with an interval
+of 0.1.
+3642
+

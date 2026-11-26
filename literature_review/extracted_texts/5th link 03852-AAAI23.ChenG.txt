@@ -1,0 +1,893 @@
+--- PAGE 1 ---
+Win-Win: A Privacy-Preserving Federated Framework for Dual-Target
+Cross-Domain Recommendation
+Gaode Chen 1,2,3,4*, Xinghua Zhang 1,2, Yijun Su 3,4†, Yantong Lai 1,2,
+Ji Xiang 1,2, Junbo Zhang 3,4†, Yu Zheng 3,4
+1 Institute of Information Engineering, Chinese Academy of Sciences, Beijing, China
+2 School of Cyber Security, University of Chinese Academy of Sciences, Beijing, China
+3 JD iCity, JD Technology, Beijing, China
+4 JD Intelligent Cities Research, Beijing, China
+{chengaode, zhangxinghua, laiyantong, xiangji}@iie.ac.cn, suyijun.ucas@gmail.com,
+{msjunbozhang, msyuzheng}@outlook.com
+Abstract
+Cross-domain recommendation (CDR) aims to alleviate the
+data sparsity by transferring knowledge from an informative
+source domain to the target domain, which inevitably pro-
+poses stern challenges to data privacy and transferability dur-
+ing the transfer process. A small amount of recent CDR works
+have investigated privacy protection, while they still suffer
+from satisfying practical requirements (e.g., limited privacy-
+preserving ability) and preventing the potential risk of neg-
+ative transfer. To address the above challenging problems,
+we propose a novel and unified privacy-preserving federated
+framework for dual-target CDR, namely P2FCDR. We de-
+sign P2FCDR as peer-to-peer federated network architecture
+to ensure the local data storage and privacy protection of busi-
+ness partners. Specifically, for the special knowledge transfer
+process in CDR under federated settings, we initialize an op-
+timizable orthogonal mapping matrix to learn the embedding
+transformation across domains and adopt the local differential
+privacy technique on the transformed embedding before ex-
+changing across domains, which provides more reliable pri-
+vacy protection. Furthermore, we exploit the similarity be-
+tween in-domain and cross-domain embedding, and develop
+a gated selecting vector to refine the information fusion for
+more accurate dual transfer. Extensive experiments on three
+real-world datasets demonstrate that P2FCDR significantly
+outperforms the state-of-the-art methods and effectively pro-
+tects data privacy.
+Introduction
+In the era of information explosion, recommender systems
+are instrumental to alleviate information overload. Espe-
+cially, Collaborative filtering (Wang et al. 2019a) (CF) is
+a promising and widely used technique for modern recom-
+mender systems, which learns the latent embedding of users
+and items effectively, and then performs the recommen-
+dation based on these embedding vectors. However, these
+*The paper was done when Gaode Chen was an intern at JD In-
+telligent Cities Research under the supervision of the Junbo Zhang.
+†Corresponding author.
+Copyright © 2023, Association for the Advancement of Artificial
+Intelligence (www.aaai.org). All rights reserved.
+methods inevitably suffer from the long-standing data spar-
+sity problem to some extent. This problem makes it hard to
+model user preference accurately and efficiently, which can
+lead to a dramatic decrease in recommendation quality.
+Cross Domain Recommendation (CDR) has been pop-
+ularly studied recently to alleviate the data sparsity prob-
+lem, which leverages the data in an auxiliary domain to im-
+prove the recommendation performance of the target do-
+main. Although existing CDR methods (Liu et al. 2020a;
+Li and Tuzhilin 2020) have yielded immense success, they
+usually assume that user behavior data can be fully shared
+across domains, which undoubtedly poses a significant risk
+of privacy leakage since user data are very sensitive. Sev-
+eral works have focused on studying privacy protection for
+CDR, but they still suffer from satisfying practical require-
+ments, which are mainly embodied in three aspects:
+• Limited Privacy-preserving Ability. Existing privacy-
+preserving CDR approaches (Gao et al. 2019b,a, 2021;
+Chen et al. 2022) share either item embedding or dif-
+ferential private interaction matrix with target domain to
+protect privacy. The plaintext embedding is still at risk of
+being inferred, and sharing original interaction data has
+become an unacceptable behavior as new privacy regula-
+tions (e.g., GDPR) are being enacted around the world.
+So existing privacy-preserving CDR methods are limited
+by current privacy-preserving criteria.
+• Incomplete Scenario Coverage. The existing privacy-
+preserving CDR models (Liu et al. 2021; Yan et al. 2022)
+are mainly proposed to protect the data privacy of indi-
+vidual customers. These methods treat edge devices of
+users as clients, and each client locally stores the pri-
+vate data of a single user. As is known to all, a company
+tends to seek cooperation with another one in a differ-
+ent field, and then enhances business capability through
+these complementary information. Therefore, the privacy
+protection of business partners is vital but existing meth-
+ods are short of exploration for this scenario.
+• Unidirectional Benefit Target. The privacy-preserving
+CDR methods (Chen et al. 2022; Yan et al. 2022) men-
+The Thirty-Seventh AAAI Conference on Artificial Intelligence (AAAI-23)
+4149
+
+--- PAGE 2 ---
+tioned above focus on the unidirectional transfer for
+improving the target domain performance with the aid
+of source domain information. Thus, the company fur-
+nishing the source domain data benefits less from the
+unidirectional transfer, and is hard to be motivated to
+participate this process. Furthermore, existing privacy-
+preserving CDR methods cannot work well by simply
+changing the transfer direction from the target domain to
+the source domain, which may sustain negative transfer
+and the risk of potential privacy leakage. Thus, devising
+a unified privacy-preserving dual-target CDR framework
+for bidirectional transfer can improve the enthusiasm of
+all participants and is more in line with real application.
+In addition to being restricted by above practical require-
+ments, another challenge in CDR is how to extract useful
+signal from one domain to improve another. As not all fea-
+tures contained in the source domain can be conducive to
+the target. Most of the existing CDR methods (Liu et al.
+2020b; Li and Tuzhilin 2020) conduct feature alignment and
+fusion based on the entire in-domain and cross-domain em-
+bedding representations, which may contribute to negative
+transfer due to coarse information combination. Thus, ex-
+tracting fine-grained signal from the transferred information
+and digging further into the process of feature fusion plays
+a pivotal role in improving the performance of CDR.
+To tackle above challenges, we design a novel and unified
+Privacy-Preserving Federated framework for dual-target
+Cross-Domain Recommendation, called P2FCDR. We aim
+to develop a more practical solution for CDR, and our frame-
+work has advantages in following three aspects. Firstly, we
+adopt the federated learning mechanism (Yang et al. 2019)
+to ensure that the original data are kept locally and synchro-
+nize the updated model parameters in domains. Besides, our
+framework is designed as a peer-to-peer federated network
+architecture to further meet the privacy-preserving criteria,
+which ensures that there are no curious or malicious third
+parties. Since the CDR scenario has a necessary knowledge
+transfer process, we further utilize local differential pri-
+vacy (Choi et al. 2018) (LDP) to perturb user embedding be-
+fore exchanging across domains to prevent external attack-
+ers and another participant from inferring privacy-sensitive
+information, which is different from prior works that share
+plaintext item embedding or original data with the target do-
+main. Secondly, P2FCDR takes business partners as clients
+and satisfies the scenario of cooperation between companies.
+Thirdly, our framework is symmetric and improves the rec-
+ommendation performance simultaneously in both domains.
+Specifically, we first use an embedding-based recommen-
+dation model in each domain to obtain user and item em-
+bedding. Inspired by (Li and Tuzhilin 2020), we implement
+the transformation of user embedding between domains us-
+ing an orthogonal mapping matrix and employ LDP to hide
+the real distribution of the transformed embedding. Then,
+we introduce a gated selecting vector in each domain to re-
+fine the fusion process between in-domain user embedding
+and cross-domain user embedding (transformed embedding
+from another domain) at feature level, which can extract use-
+ful signal that is highly related to the target domain, further
+avoiding negative transfer. Finally, we synchronize the up-
+dated model parameters between the two domains.
+The contributions of our work are summarized as follows:
+• To the best of our knowledge, P2FCDR is the first
+privacy-preserving federated framework for dual-target
+cross-domain recommendation, which is more suitable
+for practical needs from the perspectives of privacy pro-
+tection, scenario coverage, and bidirectional motivating.
+• We explicitly consider information fusion in CDR and
+derive a gated selecting vector, aiming at extracting the
+fine-grained signal at feature level that is highly related
+to the target domain to avoid negative transfer.
+• We conduct extensive experiments on three real-world
+datasets to confirm the effectiveness of our proposed
+method in terms of recommendation performance and
+privacy protection.
+Related Work
+Cross-Domain Recommendation
+Cross-Domain Recommendation (CDR) technique is an ef-
+fective way of alleviating the data sparsity issue in recom-
+mender systems by leveraging the knowledge from rele-
+vant domains, which is well summarized and classified in
+a survey (Zhu et al. 2021). Existing studies can be classi-
+fied into three categories according to the relevance between
+domains: user-level relevance, item-level relevance, and
+content-level relevance. Meanwhile, the scenarios of CDR
+can be identified as single-target CDR (Wang et al. 2019b;
+Zhao et al. 2020), multi-domain recommendation (Zhang
+et al. 2016), dual-target CDR (Zhu et al. 2020; Li and
+Tuzhilin 2021), and multi-target CDR (Krishnan et al. 2020).
+Our work falls into category of user-level relevance and
+category of dual-target CDR. Specifically, user-level rele-
+vance in (Zhu et al. 2021) is defined as the multiple domains
+that have common users and different levels of items. Since
+most existing CDR models assume that data across domains
+are accessible directly, ignoring the privacy issues, we aim to
+solve the privacy issues in CDR based on federated learning
+and local differential privacy.
+Privacy-Preserving Recommendation
+As one of the most popular personalized services in to-
+day’s online systems, recommendation systems are close
+to users’ privacy data such as check-in and purchase data.
+However, it is more necessary to avoid privacy leakage in
+the CDR scenario, because it has a process of knowledge
+transfer. Recently, the improvement of relevant laws and
+regulations has also pushed the development of privacy-
+preserving recommendation. Both CCMF (Gao et al. 2019b)
+and PriCDR (Chen et al. 2022) add noise to the original
+user-item matrix based on differential privacy to preserve
+privacy and directly share it with the target domain. Besides,
+NATR (Gao et al. 2019a, 2021) shares the item embedding
+with the target domain in plaintext to avoid privacy leak-
+age, while there is still at risk of being attacked. Recently,
+FedCT (Liu et al. 2021) and FedCDR (Yan et al. 2022) in-
+troduce federated learning into CDR to better protect user
+4150
+
+--- PAGE 3 ---
+Domain A Domain B
+…
+… …
+Recsys Model
+LDP𝑢𝑖 𝐴 ∗ 𝑋
+𝑢𝑖 𝐴
+𝑋 𝐴
+𝑋𝐵′
+𝑋 𝐴′
+෠𝑌𝐴
+Representation
+Modeling
+Embedding
+Transformation
+Embedding Fusion
+Parameter Update 
+and Synchronization
+Aggregation
+1-
+Representation
+Modeling
+Embedding Fusion
+Embedding
+Transformation
+Parameter Update 
+and Synchronization
+Recsys Model
+…
+… …
+𝑢𝑖 𝐵
+𝑋 𝐴′
+𝑋𝐵′
+𝑋𝐵
+Aggregation
+LDP 𝑢𝑖 𝐵 ∗ 𝑋𝑇
+෠𝑌𝐵
+1-
+…
+…
+…
+…
+…
+…
+…
+…
+…
+…
+Figure 1: The overall framework of the proposed P2FCDR, which consists of Representation Modeling, Embedding Transfor-
+mation, Embedding Fusion, and Parameter Update and Synchronization. In addition, there are two cross-domain communica-
+tions in each iteration, as shown by the red and dark blue arrows.
+data privacy. They both perform CDR on the user’s edge de-
+vice and only improve the recommendation performance of
+the target domain.
+In summary, the existing privacy-preserving recommen-
+dation methods still have limitations in satisfying practical
+situations: Limited Privacy-preserving Ability, Incomplete
+Scenario Coverage, and Unidirectional Benefit Target. In
+this work, we implement a privacy-preserving CDR frame-
+work in more practical settings.
+Methodology
+Problem Definition
+We consider two domains A and B, which have the same set
+of users U (of size m = |U |) but different user-item pairs.
+Let the set of items in A and B be VA (of size na = |VA|)
+and VB (of size nb = |VB |), respectively. Let RA ∈ Rm×na
+(RB ∈ Rm×nb , resp.) represents the user-item interaction
+matrix of A (B, resp.) from explicit feedback, such as rat-
+ings, or implicit feedback, such as clicks. We use uA i and
+uB i to denote the latent embedding of the user i in A and B,
+respectively. We consider Top-N recommendation in each
+domain that learning a function to estimate the scores of un-
+observed entries in the interaction matrix, which are later
+used for ranking. The goal of CDR is to improve the recom-
+mendation performance in both domains while not sharing
+original interaction data. We do not distinguish a source do-
+main or a target domain since the recommendation task for
+each domain is performed in an unified framework here.
+Overview
+We propose P2FCDR, a privacy-preserving federated frame-
+work for the dual-target cross-domain recommendation. Our
+framework is designed as peer-to-peer federated network ar-
+chitecture, where user-item interaction data are stored lo-
+cally without third-party involvement to further protect data
+privacy. Furthermore, we use local differential privacy for
+the transferred embedding to avoid violating the business
+privacy policy. Figure 1 illustrates our P2FCDR framework,
+which consists of the following four modules and involves
+two communications across domains in one iteration.
+• Representation Modeling. We obtain the user and item
+representations in each domain with data stored locally.
+• Embedding Transformation. We transfer embedding of
+common users in domain A into domain B and protect
+the transferred embedding with local differential privacy,
+and vice versa for domain B.
+• Embedding Fusion. We employ a gated selecting vector
+in each domain to refine the information fusion of in-
+domain and cross-domain embedding at feature level.
+• Parameter Update and Synchronization. We update
+the parameters based on the recommendation loss in each
+domain and synchronize corresponding parameters.
+In the following, we elaborate in detail on these four mod-
+ules and analyze privacy for the entire process.
+Representation Modeling
+For the user interaction data of each domain, through deep
+neural network based recommendation models, e.g., Deep
+Matrix Factorization (DMF) (Xue et al. 2017) and Neural
+Matrix Factorization (NeuMF) (He et al. 2017), we generate
+the embedding representations for users and items in each
+domain. In this paper, we take DMF as an example and show
+representation modeling in domain A.
+In domain A, each user i is represented as the i-th row of
+matrix RA, i.e. RA i∗. Similarly, each item j is represented as
+4151
+
+--- PAGE 4 ---
+the j-th column of matrix RA, i.e. RA ∗j . We adopt two multi-
+layer networks to map user i and item j to a low-dimensional
+embedding vector in a latent space, respectively.
+uA i = σ  · · · σ  WA U2 σ  WA U1 RA i∗  ∈ Rk
+vA j = σ  · · · σ  WA V2 σ  WA V1 RA ∗j  ∈ Rk (1)
+where σ is the non-linear activation ReLU, k is the dimen-
+sion of user and item embedding, WU1 , WU2 , ... and WV1 ,
+WV2 , ... are the weights of different layers in multi-layer
+networks of users and items, respectively. Analogously, we
+can derive uB i and vB z for domain B, where item z ∈ VB .
+Embedding Transformation
+To obtain better understanding of user preference in domain
+A, we utilize external user embedding from domain B and
+combine them together, and vice versa. However, the data
+distribution may vary considerably across domains, we need
+to learn the mapping relationship between the feature spaces
+of the two domains to achieve better domain adaptation.
+Thus, the embedding of the common users in the auxiliary
+domain is first transformed and then sent to the target do-
+main, which involves the first cross-domain communication.
+Inspired by (Li and Tuzhilin 2020), we introduce a latent
+orthogonal matrix for transforming user embedding from
+the auxiliary domain to the target domain, e.g., from do-
+main A to domain B. Specifically, the orthogonal mapping
+matrix has the following two advantages in our scenario.
+First, it preserves similarities between user embedding be-
+fore and after transformation, since the orthogonal transfor-
+mation preserves the inner product of vectors. Second, its
+inverse mapping matrix is equivalent to its transpose. Thus,
+the transformation of domain B to domain A can directly use
+its transpose to simplify the learning procedure and reduce
+the computation complexity.
+We adopt local differential privacy (LDP) to further hide
+the transformed user representation before transferring to
+another domain. It not only prevents external attackers from
+inferring attacks (Chai et al. 2020), but also prevents another
+domain (business partner) from inferring the real user repre-
+sentations based on the orthogonal mapping matrix, because
+this may violate commercial privacy. Thus, the embedding
+uA i of user i in domain A transferred to domain B can be
+represented as uAB i ∈ Rk, which can be defined as follows.
+Similarly, we can also obtain uBA i ∈ Rk.
+uAB i = uA i XA + La (0, λ)
+uBA i = uB i  XB ⊤ + La (0, λ) (2)
+where XA, XB ∈ Rk×k are orthogonal mapping matrices in
+domain A and B, respectively, and are consistently synchro-
+nized and equal. [·]⊤ represents the transpose of the matrix.
+La (0, λ) denotes Laplace noise with a mean value of 0, and
+λ controls the strength of the Laplace noise. The larger λ,
+the greater the noise and the better for privacy protection.
+Embedding Fusion
+In prior studies, the target domain in CDR usually directly
+combines the transferred user embedding from the auxiliary
+domain, e.g., Concatenation, Max-Pooling and Average-
+Pooling. If the data sparsity problem also exists in the auxil-
+iary domain, the transferred embedding is not sufficient, or
+the embedding in the target domain is already sufficient and
+does not require extra supplement, the negative transfer will
+occur. So feature-level selecting vector is in demand to refine
+the information fusion process of the transferred embedding
+for extracting fine-grained signal that is highly related to the
+target domain. We take domain A as an example and use
+the L1 distance to represent the similarity between uA i and
+uBA i , the same is true for domain B:
+∆A i = uA i − uBA i  (3)
+Ideally, a specific dimension of ∆A i denotes the similarity
+between uA i and uBA i at the feature level, and the smaller
+the value is, the closer it is to the target. Meanwhile, the
+distances between the in-domain user embedding and cor-
+responding cross-domain embedding in each feature dimen-
+sion contribute differently to the target. Thus, a two-layer
+fully-connected neural network is utilized to automatically
+learn and derive the gated selecting vector sA i ∈ Rk of ∆A i
+in domain A for controlling information flow in each dimen-
+sion as follows, so was domain B:
+sA i = Sigmoid  WA s2  σ  WA s1 ∆A i + bA s1  + bA s2  (4)
+where the WA s1 , WA s2 , bA s1 and bA s2 are trainable weight and bias, and σ denotes the non-linear activation function ReLU.
+The refined representation ˜uA i of user i in domain A
+should be obtained through the weighted combinations of
+the in-domain representations uA i and the cross-domain rep-
+resentations uBA i by the above gated selecting vector sA i :
+˜uA i = sA i · uA i +  1 − sA i  · uBA i (5)
+Parameter Update and Synchronization
+After the aforementioned operation, our problem further
+turns to predict user interaction in each domain based on the
+refined user embedding vector ˜uA i and the item embedding
+vector vA j (Taking domain A as an example, so was domain
+B). Here we adopt a simple but widely-used inner product
+model, to estimate the value of ˆyA ij , which is the interaction
+probability between a given pair of user and item.
+ˆyA ij = Sigmoid ˜uA i ⊤ vA j  (6)
+Following the previous works (Xue et al. 2017; Xie et al.
+2021), we train our model in both domains with the follow-
+ing objective function:
+L (yij , ˆyij ) = −
+X
+(i,j)∈Y + ∪Y −
+ 
+yij
+max (R) log ˆyij
++
+
+1 − yij
+max (R)
+
+log (1 − ˆyij )
+! (7)
+where Y + denotes the set of observed interactions and Y −
+denotes negative instances sampled from the unobserved
+interactions. We use the max(R) for normalization which
+4152
+
+--- PAGE 5 ---
+is the max score in a dataset. For explicit feedback, e.g.
+max(R) is 5 in a 5-star system, different values of yij
+have different influences to the loss. For implicit feedback,
+max(R) is 1, and yij is 0 or 1.
+Using only one mapping matrix is not suitable for practi-
+cal deployment scenarios. In a real situation, the models of
+domain A and B are respectively deployed in different and
+independent places, they cannot optimize the same orthogo-
+nal mapping matrix simultaneously. Therefore, after updat-
+ing the model parameters in each domain according to the
+above loss function L, we need to synchronize the orthog-
+onal mapping matrices in the two domains for the next it-
+eration, which involves the second cross-domain communi-
+cation. Taking domain A as an example, domain B directly
+sends its updated orthogonal mapping matrix XB′ to domain
+A in plaintext, and domain A conducts Average Pooling on
+the XB′ and in-domain updated orthogonal mapping matrix
+XA′ to obtain a new orthogonal mapping matrix XA. The
+same is true for domain B, which ensures that the orthogo-
+nal mapping matrix in the two domains are consistently the
+same in each iteration.
+Privacy Analysis
+In this section, we mainly focus on the privacy analysis of
+our framework P2FCDR. Our work aims to avoid the leak-
+age of user privacy information, which is an important con-
+cern in existing CDR approaches.
+In our proposed framework, user data on a business plat-
+form never leave local but are always stored on their devices,
+e.g., databases. We design the federated learning architec-
+ture as a peer-to-peer network structure to further reduce the
+risk of privacy leakage, i.e., there are no curious or malicious
+third parties. The two domains communicate only twice in
+one iteration to exchange model-related information. We an-
+alyze each communication one by one as follows.
+In the first communication, the transferred user embed-
+ding is exchanged between the two domains, but doing so
+directly has the potential to infer the real data of users (Chai
+et al. 2020). Thus, we employ the LDP technique to hide
+user representations by adding noise that obeys the Laplace
+distribution before transferring transformed user embedding
+to another domain, which further enhances the privacy pro-
+tection of user data. Because this not only prevents exter-
+nal attackers from intercepting the transferred information,
+but also another business partner cannot restore the origi-
+nal user embedding through the orthogonal mapping ma-
+trix, which violates the business privacy policy. In LDP, a
+higher noise strength λ leads to a decrease in data avail-
+ability, which will reduce the recommendation performance.
+Therefore, we need to strike a trade-off between recommen-
+dation performance and privacy protection.
+In the second communication, the updated orthogonal
+mapping matrices in each domain are exchanged with each
+other. We do not use privacy-preserving methods for this
+communication. Because the orthogonal mapping matrix
+represents the transfer correspondence between two do-
+mains, which not involve sensitive data. Furthermore, even if
+an external attacker intercepts the updated orthogonal map-
+Datasets Domain Users Items
+Ratings Sparsity
+Movie & Book Mo
+vie 14,591 11,270 397,034 99.76% Book 19,977 428,493 99.85%
+Music & Movie Music 8,252 8,737
+196,792 99.73%
+Movie 9,218 284,589 99.63%
+Book & Music Book 2,424 3,251 57,404
+99.27%
+Music 2,880 53,498 99.23%
+Table 1: The statistics of datasets.
+ping matrix and the transferred user embedding after differ-
+ential privacy, it is hard to infer valid information.
+Experiments
+Experimental Setup
+Datasets We study the effectiveness of our P2FCDR on
+three largest domains on a real-world public dataset Ama-
+zon1, i.e., Movies and TV (Movie), Books (Book), and CD
+Vinyl (Music). Following (Chen et al. 2020, 2022), we make
+a pairwise combinations amongst the three domains and
+only choose the user-item interactions of the common users
+across domains, i.e., Movie & Book, Music & Movie, and
+Book & Music. For the data in these three couple datasets,
+we first transform them into implicit data, where each entry
+is marked as 0 or 1, indicating whether the user has rated the
+item. Then, we filter the datasets to retain users with number
+of ratings greater than 5 and items with number of ratings
+greater than 10. Table 1 summarizes the detailed statistics of
+the three couple datasets.
+Comparison methods We compare P2FCDR with the fol-
+lowing three categories of methods: Single-Domain Recom-
+mendation, Cross-Domain Recommendation, and Privacy-
+Preserving Cross-Domain Recommendation.
+Single-Domain Recommendation:
+• NeuMF (He et al. 2017) is a neural network based model
+that replaces the conventional inner product with a neural
+architecture to improve recommendation accuracy.
+• DMF (Xue et al. 2017) is a deep neural network based
+recommendation model that employs a deep architecture
+to learn the low-dimensional factors of users and items.
+Cross-Domain Recommendation:
+• CoNet (Hu, Zhang, and Yang 2018) is a collaborative
+cross network that enables knowledge transfer across do-
+mains by cross connections between base networks.
+• DDTCDR (Li and Tuzhilin 2020) is a deep dual transfer
+network that transfers knowledge with orthogonal trans-
+formation across domains.
+• BiTGCF (Liu et al. 2020b) is a CDR model based on a
+graph collaborative filtering network to fuse users’ com-
+mon features and domain-specific features.
+• ETL (Chen et al. 2020) is a recent state-of-the-art CDR
+model that adopts a equivalent transformation to model
+the joint distribution of user behaviors across domains.
+1http://jmcauley.ucsd.edu/data/amazon/
+4153
+
+--- PAGE 6 ---
+Movie ↔ Book Music ↔ Movie Book ↔ Music
+HR@10 NDCG@10 HR@10 NDCG@10
+HR@10 NDCG@10 HR@10 NDCG@10 HR@10 NDCG@10 HR@10 NDCG@10
+Single-Domain Recommendation
+NeuMF 0.5094 0.3008
+0.4746 0.2568 0.4476 0.2366 0.4295 0.2395 0.3787 0.1959 0.4191 0.2318
+DMF 0.4919 0.2823 0.4938 0.2874 0.4584 0.2534 0.4439 0.2499 0.3651 0.1943 0.4295 0.2410
+Cross-Domain Recommendation
+CoNet 0.3501
+0.1884 0.2878 0.1685 0.2248 0.1166 0.2793 0.1471 0.3148 0.1353 0.3548 0.1893
+DDTCDR 0.5436 0.3248 0.5767 0.3390 0.5148 0.3211 0.4838 0.2721 0.4201 0.2369 0.4548 0.2475
+BiTGCF 0.5715 0.3448 0.6377 0.4042 0.6195 0.3764 0.5383 0.3201 0.5379 0.3108 0.5255 0.3057
+ETL 0.5756 0.3591 0.6362 0.3906 0.6119 0.3758 0.5326 0.3205 0.4319 0.2465 0.4600 0.2475
+Privacy-Preser
+ving Cross-Domain Recommendation
+PriCDR-S – – 0.6029 0.3504 – – 0.5319 0.2982 – – 0.5321 0.3089
+FedCDR – – 0.6094 0.3756 – – 0.5247 0.3101 – – 0.5057 0.2902
+P2FCDR 0.6123 0.3754 0.6793
+0.4299 0.6528 0.4059 0.5915 0.3503 0.5689 0.3317 0.5470 0.3231
+Table 2: Comparisons with baselines on three pairs of datasets. The best performance in each column is bolded number.
+Privacy-Preserving Cross-Domain Recommendation:
+• PriCDR-S (Chen et al. 2022) is a privacy-preserving
+CDR model designed for business partners scenario,
+which shares the differentially private rating matrix from
+source domain with the target domain.
+• FedCDR (Yan et al. 2022) is a privacy-preserving feder-
+ated CDR model designed for individual customers sce-
+nario, which learns the cross-domain embedding trans-
+formation model on the server side.
+Note that both PriCDR-S and FedCDR are single-target
+CDR frameworks, so we can only show their recommenda-
+tion performance on one of the domains.
+Evaluation method To evaluate the recommendation per-
+formance, we use the leave-one-out method which is widely
+used in the literature of recommendation (He et al. 2017).
+Specifically, we held out the latest interaction as the test set
+and utilized the remaining data for training. Then, we fol-
+low the common strategy which randomly samples 99 (neg-
+ative) items that are not interacted with by the user and then
+evaluate how well the recommender can rank the test item
+against these negative ones. Since we aim at Top-N item
+recommendation, the typical evaluation metrics are hit ra-
+tio (HR), normalized discounted cumulative gain (NDCG),
+where the ranked list is cut off at 10 in our experiments. HR
+measures whether the test item is ranked on the Top-N list
+while NDCG measures the specific ranking quality that as-
+signs high scores to the hits at top position ranks.
+Parameter settings For the representation modeling of
+users and items, we both use a two-layer fully connected
+network with dimensions 128 and 128 respectively, and ob-
+tain the final embedding dimension k as 128. Considering
+the trade-off between recommendation performance and pri-
+vacy protection, we set λ to 0.02. For the learning of gated
+selecting vector, we use a two-layer fully connected network
+with dimension 128 and 128, respectively. When training
+our models, we choose Adam as the optimizer, and set the
+learning rate to 0.001. Meanwhile, we select a batch of users
+according to the IDs of the common user to construct mini-
+batches, and set the batch size to 256.
+Performance Evaluation
+In this section, we report the recommendation performance
+of different methods and discuss the findings. Table 2
+shows the summarized results of our experiments on the
+three couple datasets in terms of two metrics, HR@10 and
+NDCG@10. We have the following observations:
+• For those single-domain methods that are only trained
+with in-domain interaction data, they suffer from the data
+sparsity problem, thus resulting in relatively poor rec-
+ommendation performance, especially on Book & Mu-
+sic with sparse data and smaller data volumes. Our pro-
+posed method P2FCDR consistently outperforms sin-
+gle domain baselines in both evaluation metrics, espe-
+cially achieving higher recommendation performance on
+sparser domains, such as the Book domain of Movie &
+Book. This indicates the proposed P2FCDR is a promis-
+ing solution for the CDR task, and can effectively allevi-
+ate the data sparsity problem.
+• Cross-domain recommendation methods generally out-
+perform the single-domain methods, indicating the ef-
+fectiveness of transferring knowledge across domains in
+the recommendation for data sparsity issue. In partic-
+ular, BiTGCF takes into account domain-specific fea-
+tures and ETL also models both the overlapped and
+domain-specific features, thus they show better perfor-
+mance. While DDTCDR does not have optimization for
+refining feature fusion, so the performance is relatively
+poor. The performance of Conet is not satisfactory, and
+there are similar results in (Chen et al. 2020), because
+its learning mechanism breaks the joint behavior pattern
+in CDR. P2FCDR performs even better than those cross-
+domain methods with the risk of leaking user privacy.
+This demonstrates that P2FCDR can effectively extract
+signal highly relevant to the target domain in transferred
+embedding under the premise of privacy protection.
+• Since not yet privacy-preserving CDR methods designed
+for dual-target, we can only demonstrate their recom-
+mendation performance on a single domain (as target
+domain). PriCDR-S mainly focuses on the embedding
+alignment between user embedding vectors in the auxil-
+iary and target domains, FedCDR also focuses on learn-
+4154
+
+--- PAGE 7 ---
+Movie ↔ Book
+HR@10 NDCG@10 HR@10 NDCG@10
+w/o ET 0.5710 0.3557
+0.6493 0.4053
+w/o EF 0.5688 0.3387 0.6158 0.3760
+P2FCDR 0.6123 0.3754 0.6793 0.4299
+Table 3: Ablation studies of our method on Movie & Book
+dataset.
+ing the mapping relationship between user embedding
+vectors in the two domains and is more suitable for 2C
+scenarios, making them fail to beat the most competitive
+CDR method. Meanwhile, P2FCDR utilizes federated
+learning and LDP to effectively protect data privacy and
+works well in transferring knowledge from auxiliary do-
+main, showing better recommendation performance than
+privacy-preserving CDR methods.
+Ablation Study
+We further investigate that both orthogonal matrix based em-
+bedding transformation and feature level based embedding
+fusion are essential parts of our framework P2FCDR. We
+present the results of ablation experiments on Movie & Book
+in Table 3, we can observe that: (1) Without Embedding
+Transformation (w/o ET), we directly transfer the differen-
+tially private user representations from the auxiliary domain
+to the target domain. Embedding transformation contributes
+to 6.75% and 4.42% relatively increase for HR@10 (5.25%
+and 5.72% for NDCG@10) on Movie and Book domain, re-
+spectively, which indicates the orthogonal matrix can effec-
+tively learn the transfer correspondence across domains and
+improve recommendation performance. (2) Without Embed-
+ding Fusion (w/o EF), we utilize Average Pooling for the
+combination of in-domain and cross-domain user embed-
+ding instead of based on the gated selecting vector. The re-
+fining of user embedding at feature level improves the rel-
+ative 7.10% and 9.35% recommendation performance for
+HR@10 (9.78% and 12.54% for NDCG@10) on Movie and
+Book, respectively. The performance improvement it brings
+is more obvious in sparser domain, e.g., Book domain of
+Movie & Book. This confirms the utility of gated selecting
+vector in distilling signal from the transferred user embed-
+ding and enhancing user representations in target domain.
+Security vs Performance
+To further explore the impact of privacy-preserving tech-
+nologies, i.e., LDP and federated learning, on recommen-
+dation performance, we compare with two variants of the
+model: w/o LDP and Centralized. w/o LDP refers that we di-
+rectly transfer transformed user embedding across domains
+without LDP in P2FCDR. Besides, Centralized is a model
+directly trained with centralized data, which architecture is
+exactly the same as P2FCDR. We see its performance as the
+upper bound of the performance of P2FCDR. We compare
+the performance of these methods with ours on Movie &
+Book and present the metrics in Figure 2. The loss in recom-
+mendation performance is not significant, and we can con-
+HR@10 NDCG@100.60
+0.61
+0.62
+0.63HR…Metric
+(a)…Movie…domain
+P2FCDR
+w/o…LDP
+Centralized
+0.370
+0.372
+0.374
+0.376
+0.378
+0.380
+NDCG…Metric
+HR@10 NDCG@100.670
+0.675
+0.680
+0.685
+0.690
+0.695
+0.700HR…Metric
+(b)…Book…domain
+P2FCDR
+w/o…LDP
+Centralized
+0.42
+0.43
+0.44
+0.45
+0.46
+NDCG…Metric
+Figure 2: The performance impact of privacy-preserving
+technologies on Movie & Book dataset.
+0.02 0.04 0.06 0.08 0.1
+0.59
+0.60
+0.61
+0.62HR…Metric
+(a)…Movie…domain
+HR@10
+NDCG@10
+0.360
+0.365
+0.370
+0.375
+0.380
+NDCG…Metric
+0.02 0.04 0.06 0.08 0.1
+0.660
+0.665
+0.670
+0.675
+0.680
+0.685
+0.690HR…Metric
+(b)…Book…domain
+HR@10
+NDCG@10
+0.41
+0.42
+0.43
+0.44
+NDCG…Metric
+Figure 3: Impact of hyperparameter λ in LDP on recommen-
+dation performance on Movie & Book dataset.
+clude that the P2FCDR provides measurable privacy protec-
+tion with an acceptable loss of performance.
+Privacy Budget
+λ is a hyperparameter in the LDP, which controls the
+strength of the Laplace noise and the privacy budget. To
+show the impact of the parameter λ, we evaluate our model
+under different λ in the range of [0, 0.1], step is 0.02. We
+show the results in terms of HR@10 and NDCG@10 for
+different λ on Movie & Book dataset in Figure 3. As λ in-
+creases, it indicates that the noise added to the transferred
+user embedding is larger, which reduces the privacy bud-
+get and data availability, resulting in a continuous decrease
+in recommendation performance. Performance of the model
+decreases significantly when λ is greater than 0.04, and we
+must have a trade-off between performance and privacy pro-
+tection. Thus, we prefer to set λ to 0.02, which protects pri-
+vacy without causing a prominent loss of performance.
+Conclusion
+In this paper, we propose a privacy-preserving CDR frame-
+work P2FCDR, which aims to satisfy more practical situ-
+ation and enhance cross-domain information fusion at fea-
+ture level. For this, we utilize federated learning mechanism
+to store user data locally instead of sharing it with other
+domains for protecting data privacy of business partners.
+Meanwhile, we derive a gated selecting vector based on the
+similarity between the in-domain and cross-domain user em-
+bedding for extracting useful signals that are highly related
+to the target domain. We empirically study the cross-domain
+recommendation performance of our proposed P2FCDR and
+analyze the effectiveness of privacy protection.
+4155
+
+--- PAGE 8 ---
+Acknowledgments
+This work was supported by the National Key R&D Program
+of China (2019YFB2101805), the National Natural Science
+Foundation of China (72061127001), and the Beijing Natu-
+ral Science Foundation (4212021).
+References
+Chai, D.; Wang, L.; Chen, K.; and Yang, Q. 2020. Secure
+federated matrix factorization. IEEE Intelligent Systems,
+36(5): 11–20.
+Chen, C.; Wu, H.; Su, J.; Lyu, L.; Zheng, X.; and Wang, L.
+2022. Differential Private Knowledge Transfer for Privacy-
+Preserving Cross-Domain Recommendation. In WWW,
+1455–1465.
+Chen, X.; Zhang, Y.; Tsang, I. W.; Pan, Y.; and Su, J. 2020.
+Towards equivalent transformation of user preferences in
+cross domain recommendation. TOIS.
+Choi, W.-S.; Tomei, M.; Vicarte, J. R. S.; Hanumolu, P. K.;
+and Kumar, R. 2018. Guaranteeing local differential privacy
+on ultra-low-power systems. In ISCA, 561–574. IEEE.
+Gao, C.; Chen, X.; Feng, F.; Zhao, K.; He, X.; Li, Y.; and Jin,
+D. 2019a. Cross-domain recommendation without sharing
+user-relevant data. In WWW, 491–502.
+Gao, C.; Huang, C.; Yu, Y.; Wang, H.; Li, Y.; and Jin, D.
+2019b. Privacy-preserving cross-domain location recom-
+mendation. IMWUT, 3(1): 1–21.
+Gao, C.; Li, Y.; Feng, F.; Chen, X.; Zhao, K.; He, X.; and
+Jin, D. 2021. Cross-domain recommendation with bridge-
+item embeddings. TKDD, 16(1): 1–23.
+He, X.; Liao, L.; Zhang, H.; Nie, L.; Hu, X.; and Chua, T.-S.
+2017. Neural collaborative filtering. In WWW, 173–182.
+Hu, G.; Zhang, Y.; and Yang, Q. 2018. Conet: Collabora-
+tive cross networks for cross-domain recommendation. In
+CIKM, 667–676.
+Krishnan, A.; Das, M.; Bendre, M.; Yang, H.; and Sun-
+daram, H. 2020. Transfer learning via contextual invariants
+for one-to-many cross-domain recommendation. In SIGIR,
+1081–1090.
+Li, P.; and Tuzhilin, A. 2020. Ddtcdr: Deep dual transfer
+cross domain recommendation. In WSDM, 331–339.
+Li, P.; and Tuzhilin, A. 2021. Dual metric learning for effec-
+tive and efficient cross-domain recommendations. TKDE,
+(01): 1–1.
+Liu, J.; Zhao, P.; Zhuang, F.; Liu, Y.; Sheng, V. S.; Xu, J.;
+Zhou, X.; and Xiong, H. 2020a. Exploiting aesthetic prefer-
+ence in deep cross networks for cross-domain recommenda-
+tion. In WWW, 2768–2774.
+Liu, M.; Li, J.; Li, G.; and Pan, P. 2020b. Cross domain rec-
+ommendation via bi-directional transfer graph collaborative
+filtering networks. In CIKM, 885–894.
+Liu, S.; Xu, S.; Yu, W.; Fu, Z.; Zhang, Y.; and Marian, A.
+2021. FedCT: Federated collaborative transfer for recom-
+mendation. In SIGIR, 716–725.
+Wang, X.; He, X.; Wang, M.; Feng, F.; and Chua, T.-S.
+2019a. Neural graph collaborative filtering. In SIGIR, 165–
+174.
+Wang, Y.; Feng, C.; Guo, C.; Chu, Y.; and Hwang, J.-N.
+2019b. Solving the sparsity problem in recommendations
+via cross-domain item embedding based on co-clustering.
+In WSDM, 717–725.
+Xie, R.; Ling, C.; Wang, Y.; Wang, R.; Xia, F.; and Lin, L.
+2021. Deep feedback network for recommendation. In IJ-
+CAI, 2519–2525.
+Xue, H.-J.; Dai, X.; Zhang, J.; Huang, S.; and Chen, J. 2017.
+Deep matrix factorization models for recommender systems.
+In IJCAI, 3203–3209.
+Yan, D.; Zhao, Y.; Yang, Z.; Jin, Y.; and Zhang, Y. 2022.
+FedCDR: Privacy-preserving federated cross-domain rec-
+ommendation. Digital Communications and Networks.
+Yang, Q.; Liu, Y.; Chen, T.; and Tong, Y. 2019. Federated
+machine learning: Concept and applications. TIST, 10(2):
+1–19.
+Zhang, Z.; Jin, X.; Li, L.; Ding, G.; and Yang, Q. 2016.
+Multi-domain active learning for recommendation. In AAAI,
+2358–2364.
+Zhao, C.; Li, C.; Xiao, R.; Deng, H.; and Sun, A. 2020.
+CATN: Cross-domain recommendation for cold-start users
+via aspect transfer network. In SIGIR, 229–238.
+Zhu, F.; Wang, Y.; Chen, C.; Liu, G.; and Zheng, X. 2020.
+A Graphical and Attentional Framework for Dual-Target
+Cross-Domain Recommendation. In IJCAI, 3001–3008.
+Zhu, F.; Wang, Y.; Chen, C.; Zhou, J.; Li, L.; and Liu, G.
+2021. Cross-domain recommendation: challenges, progress,
+and prospects. In IJCAI, 4721–4728.
+4156
+

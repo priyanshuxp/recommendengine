@@ -1,0 +1,34 @@
+\section{FedCDR: Federated Cross-Domain Recommendation for Rating Prediction (Wu et al., 2022)}
+\label{sec:wu2022}
+
+\subsection{What the Paper Tells: Modular Architecture for Decentralized Transfer}
+In their paper presented at the 31st ACM International Conference on Information and Knowledge Management (CIKM '22), Wu et al.~\cite{wu2022fedcdr} introduced **FedCDR**---the first federated cross-domain recommendation framework specifically engineered to address the cold-start challenge while protecting data privacy across heterogeneous client nodes.
+
+Wu et al. recognize that standard federated learning (FL) enforces a single global shared model across all participants. However, in recommender systems, user preferences are inherently idiosyncratic, and client data distributions are drastically non-IID and sparse. To resolve this tension, FedCDR divides the recommendation pipeline into two cleanly decoupled components:
+
+\begin{enumerate}
+    \item \textbf{The Personal Module (Private In-Domain Representation):} Each client device locally trains and maintains a private user preference embedding vector $\mathbf{e}_u$. Crucially, the parameters governing this personal module are \textit{never uploaded to the server}. Because private user parameters remain exclusively on the edge device, FedCDR inherently prevents gradient reconstruction attacks during transmission and drastically cuts network bandwidth overhead.
+    \item \textbf{The Non-Personal Transfer Module (Cross-Domain Bridge):} The transferable components---consisting of item embedding representations and domain-to-domain mapping functions---are coordinated through domain servers ($S_A$ and $S_B$). The transfer module learns a mapping function $f_{\text{trans}}(\cdot)$ that projects user representations from a data-rich source domain to initialize latent representations in a data-sparse target domain.
+    \item \textbf{Personalized Client Updates and Server Aggregation:} Clients optimize a compound loss function that balances local rating reconstruction with cross-domain projection alignment. Domain servers aggregate only the non-personal transfer matrices, broadcasting refined global item and mapping parameters back to participating clients.
+\end{enumerate}
+
+\subsection{What Problem It Solves}
+Wu et al. tackle the **User Cold-Start Problem** in decentralized environments. In conventional cross-domain recommendation (CDR), transferring user tastes from an auxiliary domain (e.g., an established music platform) to an emerging domain (e.g., a new movie streaming service) required pooling complete transaction matrices from both domains onto a central server. This centralized paradigm violates commercial boundaries and user data privacy mandates.
+
+FedCDR demonstrates that by separating the personal user representation from the transferable cross-domain mapping module, the system can accurately infer preferences for cold-start users in the target domain without centralizing raw interactions. On benchmark Amazon datasets (e.g., \textit{Movie--Music}, \textit{Book--Movie}), FedCDR achieved remarkable performance gains, reducing Mean Absolute Error (MAE) by up to 65.8\% and Root Mean Squared Error (RMSE) by up to 55.4\% compared to centralized baselines and standard federated learning implementations.
+
+\subsection{What Gaps Remain}
+Despite its pioneering architectural contributions, FedCDR leaves three fundamental challenges unresolved when viewed from the perspective of enterprise multi-tenant SaaS:
+
+\begin{enumerate}
+    \item \textbf{Strict Dependency on Overlapping Bridge Users:} The mathematical foundation of FedCDR's transfer module relies on the existence of overlapping users ($\mathcal{U}_O = \mathcal{U}_A \cap \mathcal{U}_B$) who actively interact across both domains. In multi-tenant e-commerce SaaS platforms (such as Shopify or VendoKit), independent merchant stores have completely segregated customer databases and unlinked guest checkout sessions. An independent apparel store and an independent electronics store share zero customer IDs. Under zero user overlap ($\mathcal{U}_O = \emptyset$), FedCDR's mapping module cannot be trained.
+    \item \textbf{User-Level Cold-Start vs. Storefront-Level Cold-Start:} FedCDR solves cold-start for an individual user in a mature target domain that already possesses trained item embeddings and established transaction traffic. In our multi-tenant SaaS context, the cold entity is an \textbf{entirely new business storefront} that has zero orders, zero active shoppers, and zero trained item embeddings.
+    \item \textbf{Rating Prediction (Regression) vs. Basket Bundling (Top-$K$):} FedCDR is formulated exclusively for explicit rating prediction ($\hat{R} \in \mathbb{R}^{M \times N}$). Modern e-commerce storefronts require top-$K$ implicit ranking, complementary basket generation (Frequently Bought Together), and strict price-gated impulse add-ons (In-Cart Upsells).
+\end{enumerate}
+
+\subsection{How This Paper Helps Our Research}
+Wu et al.'s work directly inspires the modular structure of our multi-tenant recommendation engine:
+\begin{itemize}
+    \item \textbf{Architectural Separation of In-Store vs. Cross-Tenant Modules:} Just as FedCDR separates the local personal module from the transfer module, our recommendation engine strictly decouples **In-Tenant Storefront Services** (local TF-IDF text search, local catalog indexing, and local order matrices) from the **Cross-Tenant Knowledge Transfer Layer**. A tenant's local product ranking operates autonomously without depending on continuous external server connections.
+    \item \textbf{Zero-Leakage Local Processing:} We adopt Wu et al.'s principle that sensitive parameters must never be exported. In our engine, individual shopper browse sessions and checkout cookies never leave the tenant's application boundary. External knowledge transfer occurs strictly via macro-level, non-personal category demand matrices.
+\end{itemize}

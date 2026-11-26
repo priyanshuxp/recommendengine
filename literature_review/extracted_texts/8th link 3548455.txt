@@ -1,0 +1,1920 @@
+--- PAGE 1 ---
+42
+A Survey on Cross-domain Recommendation: Taxonomies,
+Methods, and Future Directions
+TIANZI ZANG, YANMIN ZHU,HAOBING LIU, RUOHAN ZHANG,andJIADI YU,
+Shanghai Jiao Tong University, China
+Traditional recommendation systems are faced with two long-standing obstacles, namely data sparsity and
+cold-start problems, which promote the emergence and development of Cross-Domain Recommendation
+(CDR). The core idea of CDR is to leverage information collected from other domains to alleviate the two
+problemsinonedomain.Sincetheearly2010s,manyeffortshavebeenengagedforcross-domainrecommen-
+dation. Recently, with the development of deep learning and neural networks, a large number of methods
+have emerged. However, there is a limited number of systematic surveys on CDR, especially regarding the
+latest proposed methods as well as the recommendation scenarios and recommendation tasks they address.
+Inthissurveyarticle,wefirstproposedatwo-leveltaxonomyofcross-domainrecommendationthatclassifies
+different recommendation scenarios and recommendation tasks. We then introduce and summarize existing
+cross-domainrecommendationapproachesunderdifferentrecommendationscenariosinastructuredmanner.
+We also organize datasets commonly used. We conclude this survey by providing several potential research
+directions about this field.
+CCS Concepts: •Information systems→ Recommender systems;
+AdditionalKeyWordsandPhrases:Cross-domainrecommendation,survey,datasets,machinelearning,deep
+learning
+ACM Reference format:
+Tianzi Zang, Yanmin Zhu, Haobing Liu, Ruohan Zhang, and Jiadi Yu. 2022. A Survey on Cross-domain Rec-
+ommendation: Taxonomies, Methods, and Future Directions. ACM Trans. Inf. Syst. 41, 2, Article 42 (Decem-
+ber 2022), 39 pages.
+https://doi.org/10.1145/3548455
+1 INTRODUCTION
+In the era of information explosion, people are easy to be overwhelmed by a large amount of
+information.Millionsofnewproducts,text,andvideosarebeingreleasedallthetime,whichmakes
+This research is supported in part by the 2030 National Key AI Program of China 2018AAA0100503, National Science
+Foundation of China (No. 62072304, No. 61772341, No. 61832013, and No. 62172277), Shanghai Municipal Science and
+TechnologyCommission(No.19510760500,No.21511104700,andNo.19511120300),theOceanicInterdisciplinaryProgram
+of Shanghai Jiao Tong University (No. SL2020MS032), Scientific Research Fund of Second Institute of Oceanography, the
+openfundofStateKeyLaboratoryofSatelliteOceanEnvironmentDynamics,SecondInstituteofOceanography,MNR,GE
+China, and Zhejiang Aoxin Co. Ltd.
+Authors’ address: T. Zang, Y. Zhu (corresponding author), H. Liu, R. Zhang, and J. Yu, Shanghai Jiao Tong University,
+No. 800 Dongchuan Road, Minhang District, Shanghai, Shanghai, China, 200240; emails: {zangtianzi, yzhu, liuhaobing,
+Zhangruohan, jiadiyu}@sjtu.edu.cn.
+Permission to make digital or hard copies of all or part of this work for personal or classroom use is granted without fee
+provided that copies are not made or distributed for profit or commercial advantage and that copies bear this notice and
+the full citation on the first page. Copyrights for components of this work owned by others than ACM must be honored.
+Abstracting with credit is permitted. To copy otherwise, or republish, to post on servers or to redistribute to lists, requires
+prior specific permission and/or a fee. Request permissions from permissions@acm.org.
+© 2022 Association for Computing Machinery.
+1046-8188/2022/12-ART42 $15.00
+https://doi.org/10.1145/3548455
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 2 ---
+42:2 T. Zang et al.
+it difficult for people to find their interested items. Users’ historical interactions are believed to
+containrichinformationaboutuserintereststhatcanbeusedtopredicttheirfutureinterests.This
+promotes the emergence of recommendation systems (RS).ThebasicideaofRSistoanalyze
+and estimate users’ interests and then select items that users may be interested in from a large
+number of candidate items and recommend them to the users.
+Although recommendation systems have been proved to play a significant role in a variety of
+applications, there are two long-standing obstacles that greatly limit the performance of recom-
+mendation systems. On the one hand, the number of user–item interaction records often tends to
+be small and is insufficient to mine user interests well, which is called the data sparsity problem.
+On the other hand, for any service, there are constantly new users joining, for whom there are
+no historical interaction records. Traditional recommendation systems cannot make recommen-
+dations to these users, which is called the cold-start problem. As more and more users begin to
+interact with more than one domains (e.g., music and book), it increases opportunities of leverag-
+inginformationcollectedfromotherdomainstoalleviatethetwoproblems(i.e.,datasparsityand
+cold-startproblems)inonedomain.ThisidealeadstoCross-DomainRecommendation(CDR),
+which has attracted increasing attention in recent years.
+Compared with traditional recommendation systems, cross-domain recommendation is more
+complicated.First,consideringtherelationsbetweenusersetsanditemsetsoftwodomains,there
+are different recommendation scenarios of cross-domain recommendation such as user overlap
+or non-overlap [26, 49]. Second, the recommendation tasks of cross-domain recommendation are
+various.Forexample.therecommendeditemsandtheusermaybeinthesamedomainordifferent
+domains. The goal of recommendation may be improving performance in one specific domain or
+multipledomains.Third,traditionalrecommendationsystemsonlyneedtofocusonhowtomodel
+userinterestsfromhistoricalinteractionrecords.Forcross-domainrecommendation,besidesmod-
+eling user interests within a domain, it also needs to consider how to transfer the knowledge (i.e.,
+user interests) among domains. This leads to two core issues for cross-domain recommendation,
+namely, what to transfer and how to transfer. What to transfer is how to mine useful knowledge
+in each domain, and how to transfer focuses on how to establish linkages between domains and
+realize the transfer of knowledge.
+Since the early 2010s, many efforts have been engaged on cross-domain recommendation. To
+answer the question of what to transfer, existing studies are dedicated to applying different meth-
+ods to extract useful knowledge in each domain. Traditional machine learning methods, such as
+matrix factorization [94, 101], factorization machines [61, 70], co-clustering [54, 79, 100], and la-
+tent semantic analysis [71, 96], have been widely applied. In recent years, with the emergence
+and development of deep learning technologies, many approaches based on deep learning have
+been proposed [28, 34, 42, 43, 73, 103, 116] that greatly improve the accuracy and performance of
+cross-domainrecommendation.Toanswerthequestionofhowtotransfer,astraightforwardidea
+is to utilize overlapping entities, either users or items, to directly establish relationships between
+domains [24, 44, 85, 94, 103, 122, 124]. When there are no overlapping entities, some efforts are
+also made to establish linkages by extracting cluster-level patterns [54, 79, 93, 100] or resorting
+to other auxiliary information (e.g., users’ generated tags, reviews, user profiles, and item con-
+tent) [31,92,107, 110].
+In the literature, there are several surveys on cross-domain recommendation. Li et al. [53]first
+gave a brief survey in which they proposed that there were three different types of domains, that
+is,systemdomains,datadomains,andtemporaldomains.Tobemorespecific,fordifferentsystem
+domains,therearedifferenttypesofitems(e.g.,booksandmovies)oritemsofdifferentgenres(e.g.,
+comedy movies and fiction movies). For data domains, it refers to the fact that users’ preferences
+toward items can be stored in multiple data types (e.g., explicit numeric rating data and implicit
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 3 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:3
+binary feedback data) and each type of data is treated as a domain. For the temporal domain, the
+interaction records are divided into several temporal slices according to timestamps, and each
+time slice constitutes a domain. This classification of domain types was found to be widely cited
+by later researchers. Cremonesi et al. [26] identified four different cross-domain scenarios based
+on the relations between user sets and items sets of two domains, that is, no overlap, user over-
+lap, item overlap, and full overlap, which have been recognized by the following studies [32, 49].
+Ricci et al. wrote the Recommender System Handbook [89], and chapter 27 carefully introduced
+cross-domain recommendation research by 2015. Khan et al. [49] then wrote another survey in
+whichtheymadeadetailedcomparisonanddiscussionofprevioussurveysandidentifieddomain
+type, user–item overlap scenario, and recommendation tasks as three building blocks of cross-
+domainrecommendersystems.Theyalsomadeadetailedsummaryandanalysisofenablingalgo-
+rithms and identifiedproblems and future directions.Themost recentsurveywas written byZhu
+etal.[125]inwhichtheygavedefinitionstofourdifferentcross-domainrecommendationtasksin
+detail, that is, single-target CDR, single-target multi-domain recommendation, dual-target CDR,
+and multi-target CDR. They present challenges for different tasks and categorize existing ap-
+proaches for single-target CDR.
+Since most of existing surveys on cross-domain recommendation have been published for sev-
+eralyears,wefoundthattheycannotmeetthecurrentdemandforresearchinthisarea.Wewrite
+thissurveymainlyforthefollowingthreereasons.First,theclassificationofrecommendationsce-
+narios and recommendation tasks in existing surveys are coarse grained. Considering the actual
+situation of cross-domain recommendation research, the classification can be further refined (see
+Section2.2.1andSection2.2.2fordetails).Forexample,existingsurveysjustclassifiedtherelations
+betweenusersetsanditemsetsintotwocases:overlapandnon-overlap.Weproposethattheover-
+lap relation can be further divided into partial overlap and full overlap. Second, many significant
+advancesincross-domainrecommendationhavehappenedafterthesesurveyswerepublished.In
+particular, the rising popularity and rapid development of deep learning–based technologies in
+recent years have affected the field of cross-domain recommendation to a large extend. Although
+the recent survey paper [125] mentioned some new approaches,it only classified approachesthat
+are for single-target CDR. Therefore, there is still a need for a survey that summarizes the most
+recentapproachesincross-domainrecommendationindetail.Third,sincethereexistdifferentrec-
+ommendation scenarios and recommendation tasks in cross-domain recommendation, a method
+proposed in one scenario is often not applicable to another scenario. Therefore, when discussing
+existingstudies,itisessentialtocategorizethemaccordingtotheclassificationofrecommendation
+scenarios and tasks, which has not been well addressed by existing surveys.
+For a literature survey, it is essential for finding every relevant piece of work. We adopted a
+hybrid approach for searching the relevant literature. We first used Google Scholar as the main
+search engine to discover related papers. We then screened most of the related high-profile con-
+ferences such as NIPS, ICML, ICLR, SIGKDD, WWW, AAAI, SIGIR, IJCAI, WSDM, and RecSys, to
+find the recent works. The major keywords we use include “cross-domain rec,” “cross-system rec,”
+“cross-network rec,” and “cross-platform rec.” We also pay attention to the references mentioned
+in the relevant work section of each paper to prevent omissions of relevant literature.
+The contributions of this article are summarized as follows:
+• Weproposeanoriginaltwo-leveltaxonomyofcross-domainrecommendationthatidentifies
+nine different recommendation scenarios based on the overlap of user/item sets and four
+different recommendation tasks.
+• We summarize existing research works and make a method-based categorization of them
+concerning the recommendation scenarios and recommendation tasks they address.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 4 ---
+42:4 T. Zang et al.
+• We introduce frequently used datasets in cross-domain recommendation, group them into
+different categories, and explain how they can be used in researches.
+• We outline further potential research directions of cross-domain recommendation.
+The remainder of this article is organized as follows. In Section 2, we introduce the notations
+adopted in this article and our proposed two-level taxonomy about cross-domain recommenda-
+tionscenariosandrecommendationtasks.InSections3−5,we,respectively,summarizeandmake
+method-based categorization of existing cross-domain works under three widely studied recom-
+mendation scenarios in a structured manner. Section 6 will introduce datasets frequently used in
+cross-domainrecommendation.InSection7,wepresentpotentialfuturesearchdirections.Finally,
+we conclude this article in Section8.
+2 TAXONOMY
+In this section, we first introduce the related notations adopted in this article. Then we introduce
+our proposed two-level taxonomy of recommendation scenarios and recommendation tasks, fol-
+lowedbythemethod-basedcategorizationofexistingresearchesunderdifferentrecommendation
+scenarios.
+2.1 Notations
+Withoutlossofgenerality,weconsiderthecross-domainrecommendationwhenonlytwodomains
+DA andDB are involved. The notations introduced here can be easily extended to situations with
+multipledomains.UA andIA,respectively,denotetheusersetanditemsetinDA,whileUB and
+IB are the user set and item set in DB. Two matrices RA ∈RmA×nA and RB ∈RmB×nB represent
+interactions between users and items in each domain, wheremA =|UA|,nA =|IA|,mB =|UB|,
+andnB =|IB| denote the number of users and items in DA and DB.Eachelementrmn ∈ RA (or
+RB) can be numeric denoting a user’s explicit rating to an item or binary number representing
+an implicit interaction (e.g., click, purchase, add to cart) between a user–item pair. In addition, in
+eachdomain,theremaybeanothertwomatricesXA∈RmA×pA ,YA∈RnA×qA (XB ∈RmB×pB ,YB ∈
+RnB×qB inDB) representing user-profiles and items attributes, respectively.
+2.2 The Proposed Two-level Taxonomy
+Different from traditional single-domain recommendation systems, cross-domain recommenda-
+tionismorecomplicated,asthereexistdifferentrecommendationscenariosandrecommendation
+tasks. Therefore, we first proposed a two-level taxonomy, each level of which consists of two di-
+mensions to, respectively, classify cross-domain recommendation scenarios and recommendation
+tasks. With our proposed taxonomy, all of the current studies can be classified and positioned,
+which can help researchers quickly understand the characteristics of each study. In the following,
+we introduce our proposed two-level taxonomy in detail.
+2.2.1 The First Level: Classification of Recommendation Scenarios. Thefirstleveloftheproposed
+taxonomy is about recommendation scenarios, and the classification criteria is the relations be-
+tween user sets and item sets of two domains. To be more specific, there are two dimensions, that
+is, the overlap of user sets and the overlap of item sets.
+The classification of recommendation scenarios was first proposed by Cremonesi et al. [26]in
+which they identified four different recommendation scenarios (shown in Figure 1(a)), that is, no
+overlap, user overlap, item overlap, and full overlap. This classification was widely accepted by
+subsequent researchers. However, through analysis and summary of recent works, we propose
+that this classification is coarse-grained and can be further refined. Still considering the relations
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 5 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:5
+Fig. 1. Comparison between previous classification of recommendation scenarios and ours. (a) Scenarios
+identified by previous surveys. (b) Scenarios identified in this article.
+between user sets and item sets of two domains, we describe these two dimensions in detail as
+follows.
+Dimension 1: the overlap of user sets. This dimension refers to whether there are common
+users between the user sets of two domains. Previous studies only divided user sets into overlap
+and non-overlap, but we propose that overlap can be further subdivided into partial overlap and
+full overlap. Therefore, under this dimension, cross-domain recommendation can be divided into
+threesub-categories.Thefirstcategoryisusernon-overlap.Followingthenotationsdefinedabove,
+it can be denoted asUA∩UB =∅. The second category is user partial overlap,whichmeans
+UA/nequalUB andUA∩UB /nequal∅. The third category isuser full overlap,whichmeansUA =UB.
+Dimension 2: the overlap of item sets. This dimension refers to whether there are common
+itemsbetweentheitemsetsoftwodomains.Previousstudiesalsoonlydivideditemsintooverlap
+and non-overlap categories. Similarly to the first dimension, considering the overlap of item sets,
+cross-domain recommendation can also be divided into three sub-categories, that is, item non-
+overlap,item partial overlap,anditem full overlap. Similarly, they can be denoted asIA∩IB =∅,
+IA/nequalIB,IA∩IB /nequal∅,andIA =IB.
+With these two dimensions, we extend the classification of recommendation scenarios from
+previous four categories to nine categories and show the comparison in Figure1.Wealsopresent
+the categorization of existing works according to recommendation scenarios, which is shown in
+Table 1. It is worth noting that there are currently no studies on three scenarios (i.e., user partial
+overlap and item partial overlap, user partial overlap and item full overlap, and user full overlap
+and item partial overlap). To ensure the integrity of the tree-structured categorization, we retain
+thesenodes.Itshouldalsobepointedoutthattherecommendationscenariowithusernon-overlap
+and item partial overlap is symmetric to the case with user partial overlap and item non-overlap.
+Similarly, the scenario with user non-overlap and item full overlap is symmetric to the case with
+userfulloverlapanditemnon-overlap.Mostoftheapproachesproposedforonescenarioapplyto
+the other scenario by exchanging users and items. Therefore, we will not discuss in detail the sce-
+narios with user non-overlap and item partial overlap and user non-overlap and item full overlap.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 6 ---
+42:6 T. Zang et al.
+Table 1. Categorization of Existing Works According to Recommendation Scenarios
+Overlapofusersets Overlap of item sets Existing works
+User non-overlap
+Item non-overlap [25,36, 41,46,54,55, 79,88,93,100,112, 113] [29–31,38, 52,92,107, 110,115, 118,119]
+Item partial overlap symmetric to user partial overlap and item non-overlap
+Item full overlap symmetric to user full overlap and item non-overlap
+User partial overlap
+Item non-overlap [27,47, 60,63,83,85–87, 102,106, 111,122, 124] [20,21, 33,48,75,97–99, 114,117, 123,126–128]
+Item partial overlap —
+Item full overlap —
+User full overlap
+Item non-overlap [37, 44,45,61,69–72, 74,91,94–96,101,120,121] [23,24,28,34, 40,42,43, 62, 65–67,73,84,103,116]
+Item partial overlap —
+Item full overlap equivalent to single-domain recommendation
+Moreover, the recommendation scenario with user full overlap and item full overlap is equivalent
+to single-domain recommendation and is therefore outside the scope of this article.
+2.2.2 The Second Level: Classification of Recommendation Tasks. The second level of our pro-
+posed taxonomy is about recommendation tasks, which also consists of two dimensions. Based
+on whether the recommended items are in the same domain as the user, cross-domain recom-
+mendation can be divided into two categories, that is, intra-domain recommendation and inter-
+domainrecommendation.Consideringwhetherthenumberoftargetdomainsissingleormultiple,
+cross-domain recommendation can be divided into other two categories, i.e., single-target cross-
+domain recommendation and multi-target cross-domain recommendation. For the convenience of
+understanding, we elaborate on these two dimensions.
+Dimension 1: whether recommended items are in the same domain as the user. Consid-
+ering this dimension, there are two different cross-domain recommendation tasks, that is, intra-
+domain recommendation and inter-domain recommendation. For intra-domain recommendation,
+therecommendeditemsareinthesamedomainastheuser,whichmeanswerecommendasubset
+ofitemsIu ⊆IA toauseru∈UA orwerecommendIu ⊆IB toauseru∈UB.Forinter-domain
+recommendation, the recommended items are from a different domain with the user, that is, we
+recommendIu ⊆IA toauseru∈UB orIu ⊆IB toauseru∈UA. Specifically, inter-domain
+recommendationisoftenreferredtoascold-startuserrecommendation,whichisbecauseu∈UA
+(orUB) have no interaction with items inIB (orIA) and therefore can be seen as a cold-start
+user in domainA(or domainB).
+Dimension 2: whether the number of target domains is single or multiple. Based on this
+dimension, there are another two cross-domain recommendation tasks, that is, single-target rec-
+ommendation and multi-target recommendation. For single-target recommendation,thedomain
+withadenserinteractionmatrixisgenerallytreatedastheauxiliary/sourcedomainandtheother
+domainwithasparserinteractionmatrixisreferredtoasthetargetdomain.Thegoaloftherecom-
+mendation is to improve the recommendation performance in the target domain. Formulti-target
+recommendation, it is based on the assumption that the interaction matrices of both domains are
+sparseorbothdomainsaresparseinsomekindsofinformation,and,thus,theperformanceofboth
+domainscanbeimprovedbyutilizingknowledgefromtheotherdomain.Thereisnosource–target
+distinctionandtheaimistosimultaneouslyenrichbothdomainsandimprovetheperformanceof
+both domains.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 7 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:7
+Table 2. Categorization of Existing Works According to Recommendation Tasks
+Dimension 2
+Dimension 1 Intra-domain recommendation Inter-domain recommendation
+Single-target
+recommendation
+[25,29, 41,54,79,83, 85,92,93,113] [20,21,33,52, 75,98,99,107,123]
+[23, 31,34,43,61, 70,74,84,118,119] [48,97,127,128]
+Multi-target
+recommendation
+[30,36–38, 46,55,88,92, 100,110, 115,120]
+[27,47,86,87, 106,111, 114,122,124] [60,117]
+[28,40,44,65, 69,72,94,95, 101,102,121]
+[24,42,62, 63,66–68,73,99, 103,116, 126]
+Fig. 2. Method-based categorization under different recommendation scenarios.
+Table 2 shows the categorization of representative cross-domain recommendation studies ac-
+cordingtorecommendationtasks.Aswecansee,themostwidelystudiedtaskistheintra-domain
+multi-target recommendation followed by the intra-domain single-target recommendation. The
+inter-domainmulti-taskrecommendationistheleaststudied,withonlytwocorrespondingpapers.
+2.3 Method-based Categorization under Different Recommendation Scenarios
+Based on our proposed two-level taxonomy, we have identified nine different recommendation
+scenarios and four different recommendation tasks. In the following, we will systematically re-
+view and analyze the approaches of existing works, which is the core of this article. However,
+approachesproposedunderascenariomaynotapplytoanotherscenario.Itismeaninglesstomix
+approaches for introduction regardless of which scenario at which they are aimed. Therefore, be-
+foreintroducingexistingstudies,wefirstmakeamethod-basedcategorizationofthemunderdiffer-
+entrecommendationscenarios,whichisshowninFigure2.Specifically,thefourgrayboxesrepre-
+sentthreeunstudiedrecommendationscenariosandarecommendationscenariothatisequivalent
+to single-domain recommendation for which we have no further method-based classification. In
+the following sections, we will introduce existing works under three recommendation scenarios,
+i.e.,usernon-overlapanditemnon-overlap,userpartialoverlapanditemnon-overlap(equivalent
+to user non-overlap and item partial overlap), and user full overlap and item non-overlap (equiva-
+lent to user non-overlap and item full overlap), in turn.
+3 SCENARIO 1: USER NON-OVERLAP AND ITEM NON-OVERLAP
+Due to the independence and isolation of information in different domains, user sets and item
+sets of two domains are not overlapped, or even if there are some overlapped users or items,
+they cannot be identified and the correspondences are not available. This leads to the first
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 8 ---
+42:8 T. Zang et al.
+Table 3. Method-based Categorization of Existing Approaches for the Recommendation Scenario with
+User Non-overlap and Item Non-overlap
+Method Approach Venue Year Recommendation Tasks Dimension 1 Dimension 2
+Extracting
+Cluster-
+Level
+Rating
+Patterns
+CBT [54] IJCAI 2009 intra-domain single-target
+TALMUD [79] CIKM 2012 intra-domain single-target
+CLFM [36] PKDD 2013 intra-domain multi-target
+PCLF [88] AAAI 2015 intra-domain multi-target
+MINDTL [41] WSDM 2018 intra-domain single-target
+FUSE[25] KDD 2013 intra-domain single-target
+ProbKT [113] ICONIP. 2018 intra-domain single-target
+CIT [92] Support Syst. 2017 intra-domain single-target
+CrossFire [93] WSDM 2018 intra-domain single-target
+RMGM [55] ICML 2009 intra-domain multi-target
+[46] AISTATS 2015 intra-domain multi-target
+CDIE-C [100] WSDM 2019 intra-domain multi-target
+Capturing
+Tag
+Correlations
+UserItemTags [29] EC-Web 2013 intra-domain single-target
+TagGSVD++ [31] RecSys 2014 intra-domain single-target
+TagCDCF [92] UMAP 2011 intra-domain multi-target
+ETagiCDCF [38] FUZZ-IEEE 2016 intra-domain multi-target
+SCT [110] IJCNN 2019 intra-domain multi-target
+TMT [30] ICDMW 2015 intra-domain multi-target
+SCD [52] CIDM 2014 inter-domain single-target
+GRAPH [107] CIKM 2015 inter-domain single-target
+CFAA [68] WWW 2022 intra-domain multi-target
+Applying
+Active
+Learning
+MMMFTL [118] AAAI 2013 intra-domain single-target
+RLMFTL,PMFTL [119] Artif. Intell. 2017 intra-domain single-target
+MultiAL [115] AAAI 2016 intra-domain multi-target
+recommendation scenario, where neither user sets nor item sets overlap, which was extensively
+studied in the early cross-domain recommendation. In particular, there are three classes of ap-
+proaches for this recommendation scenario, that is, (i) extracting cluster-level rating patterns, (ii)
+capturing tag correlations, and (iii) applying active learning technology. The method-based catego-
+rization of existing approaches is displayed in Table3.
+3.1 Extracting Cluster-level Rating Patterns
+3.1.1 The Basic Paradigm. Thefirstclassofapproachesassumethattheservicesofdomainsare
+gearedtowardthegeneralpopulation,andusersindifferentdomainsmayhavesimilarpreferences
+while items may share some properties as well. Although there are not overlapping users/items
+between domains, two domains may share cluster-level rating patterns. Therefore, approaches of
+thisclassaimatextractingcluster-levelratingpatternsfromonedomainandtransferthemtothe
+other domain. Figure 3 shows the schematic diagram of this method, and we describe the details
+in the following.
+The first step is to factorize the rating matrix of the source domain Raux into three latent ma-
+trices U∈RmA×k + , V∈RnA×l + ,andS∈Rk×l + . Specifically, the orthogonal nonnegative matrix
+tri-factorization (ONMTF) algorithm is a widely used co-clustering algorithm that is proved to
+be equivalent to a two-wayk-means clustering algorithm,
+min
+U≥0,V≥0,S≥0
+‖Raux−USVT‖2 F (1)
+s.t . UTU = I, VTV = I.
+Each row of UandV is the cluster indicator for a user or an item.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 9 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:9
+Fig. 3. The schematic diagram of extracting cluster-level rating patterns.
+The next step is to construct a compact matrix B that encodes the cluster-level rating patterns
+of k clusters of users and l clusters of items that are shared between domains. The third step is
+to get the cluster indicator matrices Utдt and Vtдt in the target domain by transferring B to the
+target domain,
+min
+Utдt∈{0,1}p×k ,Vtдt∈{0,1}q×l
+/bardblex/bardblex/bardblex [ Xtдt−UtдtBVT tдt ] ◦W/bardblex/bardblex/bardblex 2 F , (2)
+s.t . Utдt1 = 1, Vtдt1 = 1,
+where◦denotestheelement-wiseproduct.Finally,thepredictedratings ˜Xtдt inthetargetdomain
+are generated as follows:
+˜Xtдt = W◦Xtдt +[1−W]◦ [ UtдtBVT tдt ] . (3)
+3.1.2 Approaches of This Method. ThefirstapproachofthismethodisproposedbyLietal.[54].
+The generated compact matrix B is called a “codebook.” They set the nonnegative entry of U and
+V in each row to be 1 and the others to be 0 getting two indicator matrices Uaux and Vaux.Then
+thecodebookBisconstructedbyaveragingalltheratingsineachuser–itemco-clusterasanentry
+in the codebook as follows:
+B = [UT auxXauxVaux]⊘ [ UT aux11TVaux ] . (4)
+The basic paradigm was then widely borrowed, expanded, and improved by many researchers,
+and some variant approaches have been proposed.
+Moreno et al. [79] extended this paradigm by transferring knowledge from multiple source do-
+mains with varying levels of relevance and proposed an approach named TALMUD. For each
+source domain with rating matrix Xsrcn, there is a codebook Bn representing the transferred
+knowledge from this domain and a variable αn denoting its relevant degree with the target do-
+main. The target rating matrix is reconstructed by linearly integrating the rating patterns of all
+source domains, i.e., Equation (2) is changed as follows:
+min
+Un∈{0,1}p×kn ,Vn∈{0,1}q×ln ,αn∈R
+/bardblex/bardblex/bardblex/bardblex/bardblex/bardblex ⎡⎢⎢⎢⎢⎣ Xtдt− N∑ n=1 αn (UnBnVT n ) ⎤⎥⎥⎥⎥⎦ ◦W /bardblex/bardblex/bardblex/bardblex/bardblex/bardblex 2 F (5)
+s.t . Un1 = 1, Vn1 = 1.
+Some researchers proposed that there simultaneously existed common cluster-level rating pat-
+ternssharedacrossdomainsanddomain-specificcluster-levelratingpatternsforeachdomain.The
+finalpredictedratingscoresshouldbethecombinationofratingsfromtheperspectiveofcommon
+ratingpatternsandratingsfromtheperspectiveofdomain-specificratingpatterns.Followingthis
+idea, Gao et al. [36]proposedaCluster-Level Latent Factor Model (CLFM) that partitioned
+the cluster-level rating patterns B in each domain into a common part B0 and a domain-specific
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 10 ---
+42:10 T. Zang et al.
+part Bτ,thatisBτ = [B0,Bτ]. Ren et al. [88]proposedaProbabilistic Cluster-level Latent
+Factor (PCLF) model that jointly learnt a common cluster-level rating matrix and a domain-
+specific cluster-level rating matrix. Zhang et al. [113] proposed a joint probabilistic model named
+ProbKT that jointly captured domain-shared group-level knowledge and domain-specific group-
+level knowledge. Equation (2) of these approaches is changed as follows:
+min
+Un∈{0,1}p×kn ,Vn∈{0,1}q×ln ,αn∈R
+∑
+τ
+/bardblex/bardblex/bardblex [ Xτ −Uτ[B0,Bτ]VT τ ] ◦Wτ /bardblex/bardblex/bardblex 2 F (6)
+s.t . Uτ1 = 1, Vτ1 = 1.
+Chen et al. [25] extended this paradigm by taking users’ generated tags into consideration and
+proposed a tensor factorization–based framework (FUSE). Instead of sharing a cluster-level rat-
+ing matrix between domains, they constructed a shared three-dimensional cluster-level tensor to
+transferknowledge.Thematrixfactorizationprocessis,therefore,replacedbytensorfactorization,
+which maps users, items, and tags into a shared latent feature space. The clustering operation is
+simultaneously performed on users, items, and tags to obtain clusters of them.
+Zhang et al. [112] proposed that there are divergences between domains and directly transfer-
+ring the cluster-level rating patterns of the source domain to the target domain may result in
+“negative transfer.” Therefore, they utilized a domain adaptation technique to ensure the consis-
+tencyofthetransferredknowledge.Heetal.[41]proposedthattheONMTFalgorithmadoptedby
+existing approaches requires that the matrix be fully rated, which is not easy to be satisfied. They
+extended the TALMUD [79] approach by applying an incomplete orthogonal nonnegative matrix
+tri-factorization algorithm that relaxed the full rating restriction on the rating matrix of ONMTF
+and was easier to implement on real-world datasets.
+Shuetal.[93]proposedacross-mediajointfriendanditemrecommendationframework(Cross-
+Fire) that aimed to jointly recommend items and friends to users in the target domain. In ad-
+dition to tri-factorizing rating matrices into user feature matrices, item feature matrices, and
+a shared rating feature matrix as in previous works, it also tri-factorized user-user link matri-
+ces into user feature matrices and a shared interaction matrix. Besides, CrossFire also utilized
+item features as auxiliary information. It assumed that items in different domains share a dictio-
+nary and factorized feature matrices into the item feature matrices and the dictionary in each
+domain.
+3.1.3 Expand to Multi-target Recommendation. All of the approaches mentioned above are for
+single-target recommendation as they explicitly extract cluster-level rating patterns in the source
+domain and then transfer them to the target domain. Some researchers have tried to expand this
+method to multi-target recommendation.
+Li et al. [55]proposedarating-matrix generative model (RMGM) that integrated several
+sparse domains and assumed that multiple domains share common latent cluster-level patterns.
+Thentheylearnedtheprobabilitiesofeachuseranditembelongingtothissharedlatentstructure.
+Iwata et al. [46] proposed that the latent factors of users/items generated by matrix factorization
+ineachdomainwerefromacommonGaussiandistribution.Thesamemeanvectorandcovariance
+matrix helped to align the latent factors from different domains.
+Wang et al. [100] focused on the cross-domain session-based recommendations and proposed
+a method called cross-domain item embedding method based on co-clustering (CDIE-C).
+As user information is not available and items differ between domains, we also categorize it to
+therecommendationscenariowhereneitherusernoritemoverlaps.ThecoreideaofCDIE-Cisto
+extractcluster-levelcorrelationsbyexploringcross-domainco-occurrencerelationsofitemsbased
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 11 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:11
+Fig. 4. The schematic diagram of capturing tag correlations.
+ontheco-clusteringmethod.Then,bothitem-levelsequenceinformationwithineachdomainand
+cluster-level cross-domain correlation information can be captured to generate the final cross-
+domain recommendation.
+3.2 Capturing Tag Correlations
+3.2.1 The Basic Paradigm. This method is based on the assumption that although users and
+items are different between domains, users may use the same tags to annotate items of interest,
+and items in different domains may be tagged by the same tags to encode their properties. As
+showninFigure4,domainAanddomainBhavedifferentusersanditems.UsersindomainAuse
+tags{illustration,sci−friction,romantic}totagbooks,andusersindomainBusetags{scene,sci−
+friction,romantic}totagmovies,sobothtags“sci-friction”and“romantic”existinbothdomains.
+Therefore, this method turns to user-generated tags to establish the linkages between different
+domains. Specifically, there are two ways to capture tag correlations. On the one hand, tags can
+be used to simultaneously enhance the profiles of users and items. On the other hand, matrices
+of similarities among users, items, and tags can be generated based on tags and then be used as
+constraints to learn better user and item representations.
+3.2.2 Approaches of This Method. For enhancing the profiles of users and items, Enrich et al.
+[29]firstproposedtoutilizetagsasimplicituserfeedbacktoenhanceitemfactors.Theyproposed
+atag-basedcross-domaincollaborativefilteringapproachbasedontheSVD++[50]algorithmwith
+threedifferent adaptationsbeingexplored. Fernandez-Tobias et al. [31] claimed thatthe approach
+proposedinReference[29]didnotfullyexploitusers’preferencesexpressedintheirtagsassigned
+to items. They further proposed an approach named TagGSVD++ based on GSVD++ [77]that
+simultaneouslyenrichedusers’profileswithtagstheyusedandextendeditems’profileswithtags
+they received.
+For constructing similarity matrices between users and items, Shi et al. [92]proposedatag-
+inducedcross-domaincollaborativefiltering(TagCDCF)algorithmthatexploitedsharedtags
+to construct cross-domain user-to-user similarity matrix S (U ) and item-to-item similarity matrix
+S (V ). The tag-induced similarity matrices were then incorporated into the matrix factorization
+processasadditionalconstraintsbyforcingsimilarusers/itemstohavecloserrepresentations.The
+objective function is generally defined as follows:
+F (U (1),V (1) ,U (2),V (2) ) = 1 2 2∑ k=1 IR (k ) (R(k )−U (k )TV (k ) )2 (7)
++ α 2IS (V ) (S (V )−V (1)TV (2) )2
++ α 2IS (U ) (S (U )−U (1)TU (2) )2.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 12 ---
+42:12 T. Zang et al.
+Many researchers have proposed improved approaches based on this idea. Hao et al. [38]pro-
+posed that the number of shared tags between domains was limited, and it was a waste to dis-
+card domain-dependent tags. They proposed an Enhanced Tag-induced Cross-Domain Col-
+laborativeFiltering(ETagiCDCF)algorithmtoexploredomain-dependenttags.Itfirstgrouped
+domain-dependent tags into clusters based on their co-occurrences with shared tags. The cross-
+domain user-to-user and item-to-item similarities were computed on these tag clusters. Zhang
+et al. [110] proposed that although there were a limited number of shared tags between domains,
+two non-identical tags in two domains might be semantically related. They proposed a cross-
+domain recommendation approach with semantic correlations in tagging systems (SCT).It
+utilized word2vec to analyze all tags and generated continuous vectors to capture contextual in-
+formation and semantic similarities between tags. Both the intra-domain similarities and inter-
+domainsimilaritiesbetweenusersanditemscanbecomputedbasedontags’semanticsimilarities.
+Insteadofconstructingthesimilaritymatricesbetweenusersanditems,Fangetal.[30]proposed
+to construct a tag co-occurrence matrix that captured the interrelatedness among tags. Then the
+ratingmatrixineachdomainwastri-factorizedintothreeparts,thatis,thetagco-occurrencema-
+trix, the user latent factors for tags, and the item latent factors for tags. The factorization process
+was optimized by forcing the generated co-occurrence matrix to be as close to the constructed co-
+occurrence matrix as possible. Liu et al. [68] recently extended this method by treating user/item
+features as bridges to link domains instead of utilizing tags. The rating prediction module jointly
+combines users’/items’ IDs, historical ratings, and reviews to generate their general embeddings
+and perform recommendations based on the embeddings. The embedding attribution alignment
+module treats each dimension of an embedding as a certain kind of attribution. Both vertical and
+horizontalalignmentsareequippedtoreducethedomaindiscrepancyandtransferconsistentuse-
+ful knowledge across the source and target domains.
+3.2.3 Expand to Inter-domain Recommendation. Kumaretal.[52] proposed that the vocabu-
+laries of different domains may not match explicitly, but through the use of ontologies, it may
+be possible to derive semantic relationships between words of distinct domains. They proposed
+a semantic-clustering–based cross-domain (SCD) recommendation algorithm that first per-
+formedsemanticclusteringtoobtainclustersofsemanticallyequivalentwords.SCDthengotitem-
+based topic distributions and user-based topic distributions. The user profiles were then mapped
+to the target domain and used to perform inter-domain recommendations.
+Yang et al. [107] had a similar proposal that different vocabularies were used by different do-
+mains so tags should be correlated on semantic level rather than lexical level. Therefore, they
+utilized online encyclopedias to achieve the semantic matching of tags and built a multi-partite
+graph to represent the similarities of objects in different domains. Finally, the similarity between
+a user and an item was measured based on the graph propagation.
+3.3 Applying Active Learning
+3.3.1 The Basic Paradigm. This method involves a certain amount of human effort within a
+fixedbudget.Forexample,atfirst,therewerenoexplicitentity(i.e.,useroritem)correspondences
+between different domains, some users/items are sometimes overlapped. It is expensive or time-
+consuming to recognize all user correspondences, but the partial mappings of a small number of
+users or items can be identified within a fixed budget. In addition, more ratings can be obtained
+through human efforts, which alleviates the problem of data sparsity.
+3.3.2 Approaches of This Method. Zhao et al. [118] proposed a margin-based active learning
+approach that selected the entities in the target domain with low prediction certainty. They first
+applied a maximum-margin matrix factorization (MMMF) in the target domain to get the
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 13 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:13
+original user and item latent factors. They then queried the correspondences of entities with
+low prediction certainty in the source domain, and an extended MMMF was proposed to trans-
+fer knowledge from the source domain to refine the user/item latent factors in the target domain.
+Thismethodwaslatergeneralizedtoaunifiedframework.Twovariantsbasedonregularizedlow-
+rank matrix factorization (i.e., RLMFTL) and probabilistic matrix factorization (i.e., PMFTL)were
+proposed in their later works [119].
+Zhangetal.[115]incorporatedactivelearningwiththepreviousproposedRMGM[55]approach.
+It first generated the original user and item latent factors as well as shared cluster-level rating
+patterns using the RMGM algorithm. It added unrated user–item pairs of all domains into a pool,
+and the proposed algorithm iteratively selected the most informative items from the pool to ask
+for users’ ratings. The selecting criterion measured the global generalization errors that jointly
+considereddomain-specificerrorsanddomain-independenterrors.Thenewrateduser–itempairs
+will be added to the training set and help to re-train the RMGM algorithm.
+3.4 Discussion
+In this section, we have classified existing approaches for the recommendation with user non-
+overlapanditemnon-overlapintothreekindsofmethods.Now,wewouldliketomakeacompari-
+sonbetweenthemandelaborateaboutwhenandwhyeachmethodperformsbetteranddetermine
+their limitations.
+For the Extracting Cluster-Level Rating Patterns method, knowledge transfer between domains
+is at the cluster level (or group-level) instead of at the user level. Such knowledge transfer is
+coarse grained, which will limit the recommendation performance of the approaches. However,
+this method is universal when there are no overlapping entities (either users or items) between
+domains. For the Capturing Tag Correlations method, domains are explicitly associated with tags,
+and approaches of this method generally perform well. At the same time, the ideas proposed by
+thismethodcanbefurtherusedtobuildtheconnectionsbetweendomainsutilizingcommentsand
+externalknowledge.However,suchapproachesarenolongerapplicablewhenadditionalinforma-
+tion is not available. For the Applying Active Learning method, it is to invest a number of human
+resources to change the scenario where users and items do not overlap into the scenario where
+users or items overlap partially, so the recommendation performance can be improved. However,
+these approaches require a budget, and the performance is affected by the quantity and quality of
+the identified entity pairs.
+4 SCENARIO 2: USER PARTIAL OVERLAP AND ITEM NON-OVERLAP
+For this kind of recommendation scenario, some users have interactions in both domains, while
+others are only in a specific domain. It is symmetrical to the scenario with item partial overlap
+and user non-overlap. Approaches discussed in this section can be applied to these two recom-
+mendation scenarios. In particular, these approaches can be categorized into five classes, that is,
+(i)collectivematrixfactorization,(ii)representationcombinationofoverlappingusers,(iii)embedding
+and mapping, (iv) graph neural network-based approaches, and (v) capturing aspect correlations.A
+brief summary of method-based categorization of existing approaches for this recommendation
+scenario is displayed in Table4.
+4.1 Collective Matrix Factorization
+4.1.1 The Basic Paradigm. Collective matrix factorization is a direct extension of the general
+matrix factorization method for the cross-domain recommendation problem. Figure 5 shows the
+schematicdiagramofcollectivematrixfactorization.Similarlytogeneralmatrixfactorization,the
+rating matrix in each domain is factorized into a user latent feature matrix and an item latent
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 14 ---
+42:14 T. Zang et al.
+Table 4. Method-based Categorization of Existing Approaches for the Recommendation Scenario with
+User Partial Overlap and Item Non-overlap
+Method Approach Venue Year Recommendation Tasks Dimension 1 Dimension 2
+Collective
+Matrix
+Factorization
+XPTRANS [47] AAAI 2016 intra-domain multi-target
+JCSL [86] PKDD 2016 intra-domain multi-target
+CDCR [87] CIKM 2017 intra-domain multi-target
+KerKT [111] — 2019 intra-domain multi-target
+MPF [106] SIGIR 2017 intra-domain multi-target
+Representation
+Combination
+of Overlapping
+Users
+DTCDR [122] CIKM 2019 intra-domain multi-target
+GA-DTCDR [124] IJCAI 2020 intra-domain multi-target
+GA-DTCDR-P [126] TKDE intra-domain multi-target
+[83] Multimedia 2017 intra-domain single-target
+[85] AAAI 2020 intra-domain single-target
+Embedding
+and
+Mapping
+EMCDR [75] IJCAI 2017 inter-domain single-target
+CDLFM [99] DASFAA 2018 inter-domain single-target
+RC-DFM [33] AAAI 2019 inter-domain single-target
+DCDIR [21] SIGIR 2020 inter-domain single-target
+HCDIR [20] SIGIR 2020 inter-domain single-target
+DCDCSR [123] IJCAI 2018 inter-domain single-target
+SSCDR [48] CIKM 2019 inter-domain single-target
+TMCDR [127] SIGIR 2021 inter-domain single-target
+PTUPCDR [128] WSDM 2022 inter-domain single-target
+LACDR [97] CIKM 2021 inter-domain single-target
+CGN [114] IJCAI 2020 intra-domain multi-target
+DML [63] TKDE 2021 intra-domain multi-target
+Graph Neural
+Network-based
+Approaches
+HeroGRAPH [27] IJCAI 2017 intra-domain multi-target
+NSCR [98] SIGIR 2017 inter-domain single-target
+ReCDR [102] CIKM 2021 intra-domain multi-target
+ECHCDR [60] DASFAA 2020 intra/inter-domain multi-target
+Capturing
+Aspect Correlations CATN [117] SIGIR 2020 inter-domain multi-target
+Fig. 5. The schematic diagram of collective matrix factorization.
+feature matrix. The difference is that cross-domain knowledge is utilized to constrain the matrix
+factorization process within each domain.
+4.1.2 Approaches of This Method. Jiang et al. [47] proposed a semi-supervised transfer learn-
+ingapproachcalledXPTRANS in whichtheyarguedthatthe similaritiesbetweenoverlappedusers
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 15 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:15
+Fig. 6. The schematic diagram of representation combination of overlapping users.
+were consistent across different domains. They first performed nonnegative matrix factorization
+on two domains. Then the user-based similarities were added as constraints to the matrix factor-
+izationprocesswhenlearningtherepresentationsofusersanditems.Rafailidisetal.[86]proposed
+ajoint cross-domainuserclusteringand similarity learning recommendation algorithm
+(JCSL)in which they jointly considered cluster-based and user-based cross-domain similarities.
+The resulting similarity matrices acted as social regularization terms during the matrix factoriza-
+tionprocess.Rafailidisetal.[87]furtherproposedacross-domainrecommendationapproach
+withcollaborativeranking(CDCR)thatfocusedontherankingperformancewhengenerating
+the recommendation. In this model, they learned the cross-domain user latent matrix to capture
+correlations of users in two domains and incorporated it as a constraint into the learning process
+of user/item latent factors.
+Zhang et al. extended their previous study [112] to the scenario of user partial overlap
+and proposed a cross-domain recommender system with kernel-induced knowledge transfer
+(KerKT) [111]. The overlapping users were utilized to train the domain adaptation function to
+ensure the consistency of the transferred knowledge. Kernel-induced completion was conducted
+to measure the user similarities that were integrated into the matrix factorization process as con-
+straints.Yangetal.[106]proposedagenerativemodelof Multi-siteProbabilisticFactorization
+(MPF),thebasicideaofwhichwastomodelcross-siteuserpreferencesandsite-specificuserpref-
+erences simultaneously. For multiple-site users, their latent feature vectorsu(s ) i in sites consist of
+acommonpart ¯ui andasite-specificpart∆u(s ) i ,i.e.,u(s ) i = ¯ui +∆u(s ) i .Foranexclusiveuserinsite
+s,u(s ) i = ¯ui +0. In the generative process, each site had a different prior for the site-specific part
+of users’ latent feature vectors.
+4.2 Representation Combination of Overlapping Users
+4.2.1 The Basic Paradigm. Figure 6 shows the schematic paradigm of this method. We can see
+thattherearetypicallythreelayers.Theembeddinglayergeneratesembeddingsforusersanditems
+ineachdomain.Inthecombinationlayer,theembeddingsofoverlappingusersfrombothdomains
+arecombinedtogeneratetheunifiedembeddingsforoverlappingusers.Finally,thepredictionlayer
+takes both the embeddings of distinct users and overlapping users to train the recommendation
+model on each domain separately.
+4.2.2 Approaches of This Method. Zhuetal.[122]firstproposedthisparadigmfordual-target
+cross-domain recommendation (DTCDR), the core idea of which was to share the knowledge
+of overlapping users across domains. Specifically, in the embedding layer, it generated embed-
+dings for users and items in each domain from both rating and content information. In the combi-
+nation layer, the embeddings of overlapping users were combined by three different combination
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 16 ---
+42:16 T. Zang et al.
+operations,i.e.,concatenation,max-pooling,andaverage-pooling.Zhuetal.[124]thenproposeda
+Graphical and Attentional framework for Dual-Target Cross-Domain Recommendation
+(GA-DTCDR).Intheembeddinglayer,itappliedagraphembeddingtechnique(i.e.,Node2vec)to
+generatemorerepresentativeuseranditemembeddingsineachdomain.Inthecombinationlayer,
+it employed an element-wise attention mechanism to more effectively combine the representa-
+tions of overlapping users. Zhu et al. later extended their proposed framework to support three
+different recommendation scenarios [126], that is, dual-target CDR, multi-target CDR, and cross-
+domain recommendation and cross-system recommendation (CDR+CSR). For different scenarios,
+personalized training strategies are adopted.
+Some approaches of this method focused on capturing the dynamic nature of user preferences.
+Perera et al. proposed to utilize time-stamped, cross-network information for both new (i.e., dis-
+tinct users) and existing (i.e., overlapping users) user recommendation [83]. In the embedding
+layer, they generated users’ topical distribution by topic modeling in each domain. Before the
+combination,twotransferfunctionsmapuserpreferencesfromthetopicalspacetothetargetnet-
+work user space. In the combination layer, the representations of overlapping users are obtained
+by fusing user preferences from both domains. Later, they further proposed a time-aware unified
+cross-network solution [85] that, in the embedding layer, modeled user preferences under short-,
+long-, and long short–term levels in each domain. Then, in the combination layer, the three-level
+preference representations in both domains of overlapping users (referred to as existing users in
+their paper) were integrated to obtain users’ final representations. The distinct users’ (referred to
+as new users) representations were directly generated by fusing the three representations from
+the source domain.
+4.3 Embedding and Mapping
+4.3.1 The Basic Paradigm. This is an inter-domain recommendation method in which one do-
+main is treated as the source domain and the other as the target domain. Figure 7 shows the
+schematic diagram of this method. There are three main steps, i.e., latent factor modeling, latent
+space mapping,andcross domain recommendation. During the latent factor modeling process, the
+aim is to generate user and item latent factors{Us ,Vs ,Ut ,Vt} in each domain. During the latent
+space mapping, the aim is to train a mapping function fU . The objective of fU is to establish the
+relationships between the latent space of domains:
+min
+θ
+∑
+ui∈U
+L
+(
+fU
+(Us i ;θ) ,Ut i ) . (8)
+During the cross-domain recommendation process, for a user who only has a latent factor in
+the source domain, it generates the user’s latent factor in the target domain:
+ˆUt i = fU (Us i ;θ) . (9)
+With ˆUt i , the recommendation in the target domain can be performed to this user.
+4.3.2 Approaches of This Method. The embedding and mapping framework for cross-
+domain recommendation (EMCDR) was first proposed by Man et al. [75] that aimed at the
+inter-domain recommendation problem. For latent factor modeling, EMCDR respectively applied
+Matrix Factorization and Bayesian Personalized Ranking to generate user and item latent factors.
+For latent space mapping, it utilized both a linear function and a nonlinear function based on
+Multi-LayerPerceptrontoactasthemappingfunction.Theobjectiveistoapproximatethelatent
+factorUs i ofoverlappingusersinthesourcedomainmappedby fU withtheircorrespondinglatent
+factorsUt i in the target domain.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 17 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:17
+Fig. 7. The schematic diagram of embedding and mapping.
+This idea was widely improved by many researchers and the improvement is mainly in two as-
+pects:Oneisthelatentfactormodelingprocess,andtheotheristhelatentspacemappingprocess.
+For latent factor modeling, Wang et al. [99]proposedaCross-Domain Latent Feature Map-
+ping (CDLFM) model. It first defined three similarity measurements on users’ rating behaviors.
+During latent factor modeling, the similarity values were embedded into the matrix factorization
+processasconstraints.Fuetal.[33]proposedaReviewandContent-basedDeepFusionModel
+(RC-DFM). It extended stacked denoising autoencoders to effectively fuse review text and item
+contents with the rating matrix to generate user and item representations with more semantic in-
+formation. Bi et al. [20,21] proposed to construct a heterogeneous information network and took
+into consideration the interaction sequence information to learn effective user/item representa-
+tions in each domain. The proposed approaches are proved to be effective in the cross-domain
+insurance recommendation.
+For latent space mapping, Zhu et al. [123]proposedaDeep framework for both Cross-
+Domain and Cross-System Recommendation (DCDCSR) that took into account rating spar-
+sity degrees of individual users/items to generate benchmark factor matrices. The mapping func-
+tion was trained to map the latent factor matrices of users and items to fit the benchmark factor
+matrices. Kang et al. [48] proposed that in existing EMCDR-based approaches, the training of
+mapping functions only used overlapping users, so their performance was sensitive to the num-
+ber of overlapping users. After an in-depth analysis of the Amazon dataset, they proposed that
+in real-world datasets, the number of overlapping users was always small, which limited the per-
+formance of existing approaches. Therefore, they proposed a Semi-Supervised framework for
+Cross-Domain Recommendation (SSCDR) to utilize both the overlapping users and source-
+domain items to train the mapping function. Zhu et al. also proposed that the mapping function
+is biased to the limited overlapping users, which degrades the generalization ability of the model.
+Theproposedtransfer-metaframeworkforCDR(TMCDR)[127],whichcanreplacethetrain-
+ing procedure of most existing EMCDR-based methods and has good generalization ability. Zhu
+et al. later proposed that the complex relationships between user preferences of the source and
+target domains vary from user to user, which is hard to be captured by a single mapping func-
+tion.Theirproposedframework,namedPersonalizedTransferofUserPreferencesforCross-
+domainRecommendation(PTUPCDR)[128],learnsameta-networktopersonalizeamapping
+functionforeachuser.Wangetal.pointedoutasimilarproblemandproposedanapproach,namely
+Low-dimensional Alignment for Cross-Domain Recommendation (LACDR) [97]. Instead
+of learning a mapping function utilizing overlapping users, LACDR first trains an encoder and
+a decoder in both the source domain and the target domain utilizing both overlapping users and
+non-overlappingusers.Foracold-startuser,therepresentationinthetargetdomainisobtainedby
+first generating his or her domain-invariant factor using the encoder of the source domain. Then,
+the domain-invariant factor is mapped to the latent factor in the target domain using the decoder
+in the target domain.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 18 ---
+42:18 T. Zang et al.
+Fig. 8. The schematic diagram of graph neural network-based approaches.
+4.3.3 Expand to Intra-domain Recommendation. The approaches described above are for inter-
+domainrecommendation,astheyalllearnamappingfunctionbetweendifferentdomainsandmap
+theusers’representationinthesourcedomaintothetargetdomain.Someworkshaveappliedthis
+embedding and mapping framework to the intra-domain recommendation.
+Zhang et al. proposed that users’ interests and states may vary over time, and it was impor-
+tant to quickly capture these changes for timely and accurate recommendations. Therefore, they
+first divided the sequence of users’ interacted items into itemsets based on timestamps of inter-
+actions to denote users’ interests during a period. Instead of capturing the mapping relationships
+between user representations in different domains like previous EMCDR-based approaches, the
+proposed cycle generation network (CGN) [114] learned a user’s personalized dual-direction
+mapping function between the representation of her interaction itemsets in different domains at
+the same temporal period. Li et al. proposed a Dual Metric Learning (DML) [63] model that
+supplemented the dual learning mechanism with the metric learning approach. Through a pre-
+trained autoencoder network, DML first generate user/item embeddings WuA ,WuB ,WiA ,WiB in
+eachdomain.Insteadoflearningamappingfunctionfromthesourcedomaintothetargetdomain
+asmostEMCDR-basedmethods,DMLaimstolearnatransitionalmetriclearningmappingX that
+is restricted to be an orthogonal mapping. Embeddings of overlapping usersWouA andWouB are
+utilized to learn this metric learning mapping. The objective is to minimize the distance between
+themappeduserembeddingXWouA and the target user embeddingsWouB for the same overlap-
+pingusers,thedualformofwhichistominimizethedistancebetweenXTWouB andXouA.Finally,
+the recommendation is performed onXWuA andWiA in domain A andXTWuB andWiB .
+4.4 Graph Neural Network–based Approaches
+4.4.1 The Basic Paradigm. Thebasicparadigmofthismethodistobuildsharedgraphstorepre-
+senttherelationshipsamongusers,items,attributions,andotherfactors(i.e.,nodesinthegraphs)
+and learn a representation for each node through graph representation learning. The learned rep-
+resentationsareprovedtobeabletocapturethehigh-orderandnon-lineardependenciesbetween
+nodesandcanbeusedforsubsequentrecommendations.Sinceconstructingsharedgraphsamong
+domains can integrate the information of different domains, through graph representation learn-
+ing, the representations of nodes from different domains are embedded in the same latent space
+and, therefore, the cross-domain information can be transferred. Figure 8 shows the schematic
+diagram of this method.
+4.4.2 Approaches of This Method. Wang et al. [98] first applied graph neural networks to the
+cross-domain social recommendation and proposed a Neural Social Collaborative Ranking
+(NSCR) approach. It aims to recommend items in an information-oriented domain to users in a
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 19 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:19
+social-orienteddomain,whichcanbeseenasaninter-domainrecommendation.NSCRfirstutilizes
+anattributed-awaredeepcollaborativefilteringmodelintheinformation-orienteddomaintolearn
+user–iteminteractions.Thenembeddingsofoverlappingusersaredirectlytransferredtothesocial-
+oriented domain. The cross-domain knowledge is transferred by a multi-layer graph convolution
+network propagating representations of overlapping users to non-overlapping users. Finally, the
+embeddings of non-overlapping users in the social-oriented domain and embeddings of items in
+the information-oriented domain are used for recommendation.
+Cui et al. proposed that, in previous works, user behaviors are processed within each domain,
+which is an indirect way to incorporate cross-domain information. They proposed a heteroge-
+neousgraphframework(HeroGRAPH)[27]thatcollecteduserbehaviorsfromalldomainsto
+devise a shared graph to directly model users’ cross-domain behaviors. Information within each
+domain was utilized to conduct within-domain modeling and graph convolution operations with
+recurrentattentiononthesharedgraphisappliedtoconductcross-domainmodeling.Thewithin-
+domainrepresentationsandcross-domainrepresentationsofusersanditemsarecombinedtoper-
+formthefinalrecommendation.Inasimilarway,Xuetal.proposedRelationExpansion–based
+Cross-Domain Recommendation (ReCDR) [102]. The main difference lies in the way of con-
+structing the shared graph. They first applied a graph embedding model (i.e., Node2Vec) to gener-
+atepre-trainednodeembeddingsforallnodesinbothdomains.Nodeswithhighersimilaritieswill
+be connected to devise the shared graph. Li et al. [60] further proposed an embedding content
+and heterogeneous network (ECHCDR) that creatively incorporated an adversarial learning
+algorithm. It first utilized Doc2vec to generate content representations of users/items, and they
+are concatenated with adjacency representations to act as initial representations of users/items.
+It then simultaneously trains a generator and a discriminator to learn suitable representations of
+usersanditems.Finally,bothintra-domainandinter-domainrecommendationscanbeperformed
+based on the inner product of the learned representations.
+4.5 Capturing Aspect Correlations
+4.5.1 The Basic Paradigm. Apart from the previously introduced embedding and mapping-
+basedapproaches,capturingaspectcorrelationsisanothermethodforinter-domainrecommenda-
+tion. It assumes users’ preferences are multi-faceted and aims at modeling fine-grained semantic
+aspects and exploring their mutual relationships across domains. The score prediction can be per-
+formed by matching the aspect features of a user in one domain and an item in the other domain.
+4.5.2 Approaches of This Method. Zhao et al. [117]proposedacross-domain recommenda-
+tionframeworkviaaspecttransfernetwork(CATN)tocaptureusers’multi-facetedandfine-
+grainedpreferences.Itfirstrepresentsauserbyauserdocumentthatcontainsallreviewswritten
+by this user and an item by an item document that contains all reviews it receives. It then gener-
+ates abstract aspect features for each user and each item from their documents. Aspect features
+of overlapping users were utilized to identify the global cross-domain aspect correlations. The
+inter-domain recommendation can be performed by utilizing the user’s review document in the
+source domain and the item’s review document in the target domain and vice versa. Specifically,
+the rating prediction is obtained by aggregating the semantic matching between two aspects in
+the aspect features of a user and an item.
+4.6 Discussion
+In this section, we have classified existing approaches for the recommendation with user partial
+overlap and item non-overlap. Now we make a comparison between them and elaborate about
+when and why each method performs better and determine their limitations.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 20 ---
+42:20 T. Zang et al.
+For the Collective Matrix Factorization method, cross-domain knowledge is incorporated into
+the matrix factorization process as constraints. The performance of these approaches is often in-
+ferior to that of deep learning–based methods. For theRepresentation Combination of Overlapping
+Users method, it fully integrates the representations (also referred to as knowledge) of overlap-
+ping users in different domains. These approaches generally perform well when the number of
+overlapping users is sufficient. However, there are no special designs for non-overlapping users,
+and the representations of them are generated in the same way as in single-domain recommen-
+dations. The performance of these approacheswill deteriorate when non-overlapping users make
+up the majority of the dataset. For the Graph Neural Network-based method, it fuses the informa-
+tion of both domains by constructing a shared graph and propagating cross-domain knowledge
+through graph learning technologies, which achieves the optimal performance in many cases.
+However, due to the high demand for computing resources, the scalability of these approaches
+may be limited. For the Capturing Aspect Correlations method, it can exploit users’ multi-faceted
+and fine-grained aspect-level preferences by utilizing content information (e.g., user profiles and
+comments). Such approaches transfer knowledge across domains in a more granular manner and
+showbetterperformance.However,thismethodisnotapplicablewhencontentinformationisnot
+available.Finally,fortheEmbeddingandMapping method,itisoriginallyacustomizedframework
+forcross-domaincold-startrecommendation(i.e.,inter-domainrecommendation).Whenextended
+totheintra-domainrecommendation,italsoachievedsatisfactoryperformance.Theperformance
+of these approaches depends on the design of mapping functions and whether sufficient samples
+are available to train mapping functions.
+5 SCENARIO 3: USER FULL OVERLAP AND ITEM NON-OVERLAP
+This category of recommendation refers to the scenario in which all users have interactions in all
+domains while items are disjoint among domains. The users are sometimes called multi-homed
+users, who have been widely studied in recent years. This recommendation scenario is symmet-
+rical to the scenario with item full overlap and user non-overlap. The approaches discussed in
+this section can be applied to these two recommendation scenarios. In particular, approaches
+can be divided into six classes, that is, (i) collective matrix factorization, (ii) tensor factorization,
+(iii) factorization machines, (iv) deep sharing user representations,(v)deep dual knowledge transfer,
+and (vi) deep integration of source domain information. Specifically, the first three classes of ap-
+proaches are generally in shallow structures while the last three classes are deep learning–based
+approaches. A brief summary of method-based categorization of existing approaches for this rec-
+ommendation scenario is displayed in Table 5.
+5.1 Collective Matrix Factorization
+5.1.1 The Basic Paradigm. As described in Section 4.1, collective matrix factorization is a di-
+rect extension of the traditional matrix factorization method for cross-domain recommendation
+problem. The difference is that cross-domain knowledge can be utilized to constrain the matrix
+factorizationprocesswithineachdomain.Tosomeextent,theapproachesdiscussedinSection4.1
+are applicable to this recommendation scenario. We omit the schematic diagram as it is the same
+asFigure7.Inthefollowing,wediscussapproachesthatarespeciallyproposedforthisrecommen-
+dation scenario.
+5.1.2 Approaches of This Method. Singhetal.[94]firstproposedthecollectivematrixfactor-
+ization (CMF) model, which collectively factorized rating matrices RA,RB of two domains into
+userrepresentationsUA,UB anditemrepresentationsVA,VB.Theconstraintwasthattherepresen-
+tationsofusersaresharedacrossdifferentdomains,whichmeansUA =UB.Maetal.[72]proposed
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 21 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:21
+Table 5. Method-based Categorization of Existing Approaches for the Recommendation Scenario with
+User Fully Overlap and Item Non-overlap
+Method Approach Venue Year Recommendation Tasks Dimension 1 Dimension 2
+Collective
+Matrix
+Factorization
+CMF [94] KDD 2008 intra-domain multi-target
+SoRec [72] CIKM 2008 intra-domain multi-target
+CTR+RBF [101] IJCAI 2015 intra-domain multi-target
+LSCD [121] DASFAA 2018 intra-domain multi-target
+Tensor
+Factorization
+CDTF [44] WWW 2013 intra-domain multi-target
+HST [69] ICML 2015 intra-domain multi-target
+RB-JTF [95] DASFAA 2017 intra-domain multi-target
+Factorization
+Machines
+FM-MCMC [70] ECIR 2014 intra-domain single-target
+CoFM [61] AAAI 2019 intra-domain single-target
+Deep
+Sharing
+User
+Representations
+MVDNN [28] WWW 2015 intra-domain multi-target
+CCCFNet [65] WWW 2017 intra-domain multi-target
+GCBAN [40] ICDM 2018 intra-domain multi-target
+PPGN [116] CIKM 2019 intra-domain multi-target
+DA-GCN [37] IJCAI 2021 intra-domain multi-target
+DeepAPF [103] IJCAI 2019 intra-domain multi-target
+EATNN [24] SIGIR 2019 intra-domain multi-target
+MSDCR [120] WSDM 2022 intra-domain multi-target
+[64] KDD 2021 intra-domain multi-target
+Deep
+Dual
+Knowledge
+Transfer
+CoNet [42] CIKM 2018 intra-domain multi-target
+ACDN [66] WWW 2020 intra-domain multi-target
+DDTCDR [62] WSDM 2020 intra-domain multi-target
+π-Net [73] SIGIR 2019 intra-domain multi-target
+BiTGCF [67] CIKM 2020 intra-domain multi-target
+Deep Integration of
+Source Domain
+Information
+MTNet [43] KDD 2018 intra-domain single-target
+NATR [34] WWW 2019 intra-domain single-target
+MF_S [74] IJCAI 2018 intra-domain single-target
+[84] IJCAI 2018 intra-domain single-target
+PriCDR [23] WWW 2022 intra-domain single-target
+aprobabilisticmatrixfactorizationapproachforsocialrecommendation(SoRec).Therat-
+ing matrix was factorized into a user feature matrixUA and an item feature matrixVA while the
+social network matrix was factorized into a user feature matrixUB and a factor feature matrixZB.
+SimilarlytoCMF,thecross-domainconstraintwasthattheuserfeaturematrixwassharedduring
+the process, i.e.,UA =UB.
+However, both of the above two approaches force the same user to have exactly the same
+representations in different domains, that is, they assume that users’ characteristics and pref-
+erences are consistent, which ignores users’ domain-specific characteristics. To overcome this
+shortcoming, Xin et al. [101] proposed a relaxed restriction by putting forward the nonlinear
+mapping relationships between user representations. They proposed to train two nonlinear map-
+ping functions f (·),д(·) to make f (UA ) = UB and д(UB ) = UA. Zhao et al. [45, 121]proposeda
+low-rank and sparse cross-domain (LSCD) recommendation approach in which the user la-
+tent feature matricesUA,UB were divided into two parts: domain-shared feature matrix US and
+domain-specific feature matrixHA,HB. The user representation is the sum of these two parts, i.e.,
+UA =US +HA,UB =US +HB.
+5.2 Tensor Factorization
+5.2.1 The Basic Paradigm. In essence, tensor factorization is the higher-order generalization
+of matrix factorization. When only user factors and item factors are considered, the interaction
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 22 ---
+42:22 T. Zang et al.
+Fig. 9. The schematic diagram of tensor factorization–based approaches.
+information within each domain can be represented by a matrix. However, when domain factors,
+time factors, and aspect factors are further considered, the information within each domain will
+changefromamatrixtoatensor.Thecoreideaistofactorizethetensorintouserrepresentations,
+item representations, and other factor representations (i.e., domain, time, and aspect). By multi-
+plying the user representations and domain representations, the domain-specific representations
+can be obtained. Similarly, time-specific representations and aspect-specific representations can
+be obtained. The final prediction ˆscore is derived from the product of multiple related represen-
+tations. The CP model (canonical decomposition/parallel factor analysis) is the most widely used
+tensorfactorizationalgorithm.Figure9showstheschematicdiagramoftensorfactorization–based
+approaches.
+5.2.2 Approaches of This Method. Hu et al. [44]proposedaCross-Domain Triadic Factor-
+ization (CDTF) model that took into consideration the full triadic relation user–item domain to
+reveal user preferences on items within various domains in depth. Except for a user-factor matrix
+U sharedamongdomainsandanexclusiveitem-factormatrixVk foreachdomain,CDTFalsogen-
+erated a domain-factor matrixD to express the traits of each domain. Then the recommendations
+are performed based on the results of triadic interactions among user, item, and domain factors.
+Song et al. proposed to exploit the aspect factors extracted from the review text to improve the
+performance of cross-domain recommendation. They extracted fine-grained user preferences in
+the aspect level and concern degrees toward different aspects of items as two tensors. A review-
+basedjointtensorfactorization(RB-JTF)approach[95]wasproposed,andtensorfactorization
+was applied simultaneously in each domain. The rating matrices were factorized into user, item,
+andaspectlatentfactors,whileknowledgetransferwasrealizedbysharinguserlatentfactorsand
+transferring aspect latent factors.
+Liu et al. proposed that previous studies only identified and transferred the linearly correlated
+knowledge between domains. They proposed a new knowledge transfer technique, called the
+hyper-structure transfer (HST) [69], that captured the non-linear correlations of knowledge
+betweendomains.Comparedwithpreviousapproachesthatdirectlysharethecluster-levelrating
+patterns between domains (see Section3.1), HST first generated a more complex structureH and
+required the transferred rating pattern matrices in each domain to be projections ofH.TogetH,
+canonical polyadic decomposition of tensors is applied.
+5.3 Factorization Machines
+5.3.1 The Basic Paradigm. Factorization Machines (FM) is a machine learning algorithm
+basedonmatrixfactorizationthataimstosolvetheproblemoffeaturecombinationinlarge-scale
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 23 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:23
+sparsedata.TheadvantagesofFMfitwellwiththeproblemscenarioofrecommendationsystems,
+and FM has been proven to be one of the most effective algorithms with verified effects. Formula
+(10)showsasecond-orderfactorizationmachinemodelthatcanbeeasilyextendedtomulti-order
+models,
+y =ω0 +
+n∑
+i=1
+ωixi +
+n−1∑
+i=1
+n∑
+j=i+1
+ωijxiyj , (10)
+wheren represents the dimension of the feature vector. xi denotes theith feature, andwij is the
+combination parameter representing the importance of the combination feature.
+FMhasbeenalreadyusedforsingle-domainrecommendation,butforcross-domainrecommen-
+dation, it is necessary to extend FM to allow them to incorporate user interaction patterns from
+different domains.
+5.3.2 Approaches of This Method. Loni et al. [70] proposed an extension of FM named FM-
+MCMC that incorporated user domain-specific interaction patterns from the source domain to
+expand feature vectors of the target domain. The expanded feature vectors served as input to the
+general FM model. Specifically, a domain-dependent real-valued function was defined to control
+theamountofknowledgethatwastransferredfromthesourcedomain.Lietal.[61]designedcou-
+pled factorization machines (CoFM) and proposed that the coupled fields of coupled datasets
+contained shared characteristics as well as domain-specific uniqueness. CoFM, therefore, allowed
+the latent vectors of the coupled field between two domains to have a shared part and a domain-
+specific part.
+5.4 Deep Sharing User Representations
+5.4.1 The Basic Paradigm. The schematic diagram of this class of approaches is shown in
+Figure10.Thecoreideaistofirstgenerateusers’initialembeddingsEU ,items’initialembeddings
+EIA and EIB in domainAand domain B, respectively. Then these initial embeddings, respectively,
+enter into three separate deep neural network modulesPU ,PIA ,PIB to learn the latent representa-
+tionsRU ,RIA ,RIB of users and items. The modulePU that deals with users is shared between two
+domains to achieve deep sharing of user representations.
+5.4.2 Approaches of This Method. Elkahky et al. [28]proposedaMulti-View Deep Neural
+Network (MVDNN) in which the initial embeddings were generated from users’ features and
+items’ attributes. User embeddings were input of one view while item embeddings were input of
+another two separate views. All the views shared the same structure of multi-layer perception to
+generaterepresentationsofusersanditems.Twodomainssharedthesameuserview,thusachiev-
+ing the goal of deep sharing of user representations. Following this approach, Lian et al. and He
+et al., respectively, proposed a cross-domain content-boosted collaborative filtering neural
+network (CCCFNet) [65] and a general cross-domain framework via a Bayesian neural
+network (GCBAN)[40]. The core idea of these two approaches was to incorporate both collabo-
+rativefilteringandcontent-basedfactorsintoaccountwhengeneratedinitialembeddingsofusers
+anditemsineachview.Thus,theinitialembeddingsconsistoftwoparts:onepartgeneratedfrom
+features and the other part generated from one-hot encoding. The structure of each view is the
+same as MVDNN [28].
+Zhao et al. [116]proposedaPreference Propagation GraphNet (PPGN) that constructed a
+cross-domain preference matrix to model the interactions of different domains as a whole. The
+high-order user preferences were propagated and integrated through multiple graph convolution
+and propagation layers. Compared with previous works, the multi-layer perception was replaced
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 24 ---
+42:24 T. Zang et al.
+Fig. 10. The schematic diagram of deep sharing user representations.
+by multiple graph convolutional layers. Guo et al. further proposed another graph-based solu-
+tion, namely Domain-Aware Graph Convolutional Network (DA-GCN) [37], for the shared-
+account cross-domain sequential recommendation. They constructed a cross-domain sequence
+graphtolinkdifferentdomainsanddesignedtwoattentionmechanismsduringthemessagepass-
+ing process.
+Some researchers improved previous works by jointly considering users’ domain-shared rep-
+resentations and domain-specific representations while only domain-shared representations are
+sharedacrossdomains.Yanetal.[103]proposedamodelofDeepAttentiveProbabilisticFactor-
+ization(DeepAPF)inwhichtheuserembeddingswereinitializedintothreeparts:PS U ,PA U ,andPB U .
+PS U wasthedomain-sharedrepresentationscapturingcross-domaincommonalityofuserinterests,
+and PA U ,PB U were the domain-specific representations capturing site-peculiarity of user interests.
+Attention mechanisms were utilized to fuse these two kinds of user representations to generate
+users’finalrepresentations,i.e., ˆPA U =Attention(PS U ,PA U ), ˆPB U =Attention(PS U ,PB U ).Similarly,Chen
+et al. [24]proposedanefficient adaptive transfer neural network (EATNN) for the social-
+aware recommendation, which jointly performed item recommendation and friend recommenda-
+tion. It initialized user embeddings into a domain-shared part PC U , an item domain-specific part
+PI U , and a social domain-specific part PS U . Two attention-based kernels were utilized to automati-
+callyestimatethedifferenceofmutualinfluencesbetweentheitemdomainandthesocialdomain
+to incorporate the shared and domain-specific representations in each domain. Zhao et al. [120]
+proposed a Multi-Sparse-Domain Collaborative Recommendation (MSDCR) method that
+learns user domain-specific and domain-invariant preference in a more fine-grained manner (i.e.,
+aspect-level). A User’s domain-specific preference in a domain is enhanced by transferring the
+user’scomplementaryaspectpreferencesinotherdomains.Domainadaptionisappliedtocapture
+users’ domain-invariant aspect preferences that are shared across domains. Li et al. [64] focused
+on mitigating domain biases when transferring user information across domains. The debiasing
+parameters contain the propensity score that solves the bias in single domain by re-weighting
+each transaction in the observed data. Users’ general preference vu is generated by the nonlinear
+combination of the domain-specific preferencevd u and the propensity score.
+5.5 Deep Dual Knowledge Transfer
+5.5.1 The Basic Paradigm. Approachesofthisclasshavesymmetricalmodelstructures,thatis,
+each domain has the same structure and the model structures are in deep structure with multi-
+ple hidden layers. As the structures are symmetrical, these methods can simultaneously perform
+recommendations on multiple domains and are, therefore, for the multi-target recommendation.
+Figure11showstheschematicdiagramoftheseapproaches.LetSA,SB denotethedeepneuralnet-
+workstructurewithLlayersinthedomainAanddomainB.rA i,l andrA o,l denotetheinputandoutput
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 25 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:25
+Fig. 11. The schematic diagram of deep dual knowledge transfer.
+of thelth layer in domainAwhilerB i,l andrB o,l for domainB. The deep dual knowledge transfer is
+realizedbyfusingtheoutputsofthepreviouslayerinthisdomainandtheotherdomainasthein-
+putofthenextlayer,whichcanbedenotedasrA i,l +1 = FuzeA (rA o,l ,rB o,l ) andrB i,l +1 = FuzeB (rA o,l ,rB o,l ).
+The inputs of the first layer, i.e.,rA i,1 andrB i,1, are the original embeddings of users and items. The
+outputs of the last layer, i.e.,rA o,L andrB o,L, are used for recommendation.
+5.5.2 Approaches of This Methods. Huetal.[42]firstproposedacollaborativecross-network
+(CoNet) that introduced cross-connections from one base network to another. The inputs of do-
+mainAaretheone-hotembeddingsxu andxi ofauseru andanitemi whiletheinputsofdomain
+B are the one-hot embeddingsxu andxj of the same useru and another item j. The one-hot em-
+beddingsineachdomainareconcatenatedasxu,i andxu,j actingastheinputofthefirstlayer,that
+is,rA i,1 = xu,i = [xu ,xi]andrB i,1 = xu,j = [xu ,xj]. The deep dual knowledge transfer is achieved in
+multi-layer feedforward networks by adding dual connections. The formulas are as follows:
+rA i,l +1 = σ ( WA l rA o,l +HlrB o,l ) , rB i,l +1 = σ ( WB l rB o,l +HlrA o,l ) , (11)
+whereWA l andWB l are domain-specific parameters whileHl are domain-shared parameters.
+FollowingCoNet,Liuetal.[66]proposedtocaptureusers’aestheticpreferenceswhentransfer-
+ring knowledge between different domains. They proposed a deep aesthetic cross-domain net-
+work (ACDN) that utilized a pre-trained deep convolutional neural network to extract aesthetic
+featuresxa i andxa j fromitemimagesineachdomain.Theaestheticfeaturestogetherwithone-hot
+embedding featuresxu,xi,xj acted as the input of the first layer, that is,rA i,1 = xu,i = [xu ,xi ,xa i ]
+and rB i,1 = xu,j = [xu ,xj ,xa j ]. The deep dual knowledge transfer is realized in the same way as
+CoNet, which is shown in Equation (11).
+Lietal.[62]proposedaDeepDualTransferCross-DomainRecommendation(DDTCDR)
+model and, compared with CoNet, the improvements mainly lay in three aspects. First, DDTCDR
+usedpre-trainedautoencodersthatencodeduseranditemfeaturestogeneratefeaturerepresenta-
+tions asthemodelinput.Second,itlearnedalatent orthogonalmappingfunctionfor transferring
+user preferences between domains. Third, it jointly modeled users’ within-domain preferences
+rwithin andcross-domainpreferencesrcross tomodeluserpreferencesanduser–iteminteractions
+in each domain.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 26 ---
+42:26 T. Zang et al.
+Fig. 12. The schematic diagram of deep integration of source domain information.
+Ma et al. applied this method to the shared-account cross-domain sequential recommendation
+and proposed a parallel information-sharing network (π-Net) [73]. It first utilized separate RNNs
+in each domain to encode user behavior sequences into a sequence representationhAi andhBj .A
+shared account filter unit and a cross-domain transfer unit are designed to generate transformed
+representationhCTU (A→B)j basedonhAi (orhCTU (B→A)i basedonhBj ).Therecommendationisperformed
+on the concatenation representation ofhAi andhCTU (B→A)i (orhBj andhCTU (A→B)j ).
+Liuetal.[67] further incorporated graph neural network into this method and proposed a bi-
+direction transfer learning approach by using graph collaborative filtering network as
+the base model (BiTGCF). It constructed a user–item bipartite graph in each domain, and the
+multi-layer feedforward networks in previous works were replaced by multi-layer graph convo-
+lutional networks. Features of both users and items were propagated by graph convolution oper-
+ations. The deep dual knowledge transfer was performed between two graph convolutional net-
+works.Similarlytopreviousworks,theuserrepresentationsofthel +1-thlayerwereacombination
+of the output of the previous layers in both domains.
+5.6 Deep Integration of Source Domain Information
+5.6.1 The Basic Paradigm. Different from the above two classes of approaches that are in sym-
+metricalmodelstructuresandaimatthemulti-targetrecommendation,thisclassofapproachesis
+for the single-target recommendation. As shown in Figure12, these approaches treat one domain
+as the target domain to playa dominant role andthe other domains as source domains. The infor-
+mationRA fromthesourcedomainsisincorporatedintothetargetdomainasadditionalauxiliary
+information.
+5.6.2 Approaches of This Method. Hu et al. [43] proposed an approach based on neural net-
+works named MTNet in which a memory network was utilized to generate high-level representa-
+tions Wo of the context text (i.e., product reviews) in the target domain and a transfer network
+was utilized to generate representations Wc of source domain knowledge. Together with repre-
+sentations Wz of the user–item interaction, these three kinds of representations were combined
+to perform the final recommendation. Ma et al. included users’ content information in social me-
+diaintoratingpredictionandproposedasocialmediacontentenrichedmatrixfactorization
+(MF_S) [74]. It first adopted several different embedding learning algorithms (i.e., word2vector,
+stacked denoising autoencoder) to generate user embeddings ⃗Du from the content information. It
+modified users’ latent vector as ⃗Uu = [⃗Du ,⃗Bu], where ⃗Bu is randomly initialized. It then applied
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 27 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:27
+matrixfactorizationtotrainuseranditemembeddingsbykeeping ⃗Du unchangedandonlyupdat-
+ing ⃗Bu. Perera et al. [84] focused on capturing the dynamic natures of user preferences and pro-
+viding timely recommendations in the target domain. It first divided user interactions in source
+domains into several sets according to timestamps of his or her interactions in the target domain.
+After topical modeling and sum pooling, each set of interactions in source domains during a time
+interval was encoded as a high-level latent representation. An improved LSTM with attention
+mechanisms and time-aware gates were utilized to encode the sequence of the representations
+and generated the final recommendations.
+Some works have proposed to focus on privacy protection. Gao et al. designed a model named
+Neural Attentive-Transfer Recommendation (NATR) [34, 35] that shares item embeddings
+between domains rather than user embeddings to reduce the risk of leaking user privacy. It first
+looked up the embeddings in the source domain of the overlapping items that a user has inter-
+acted with within the target domain. An item-level attention unit was designed to aggregate the
+item embeddings generating an additional user embeddingsu. A domain-level attention unit was
+designed to fuse su with the user embedding pu in the target domain to generate a unified user
+embeddingzu. The interaction probability was predicted by the inner product ofzu and an item
+embedding qi. Chen et al. proposed a two-stage–based privacy-preserving CDR framework
+(PriCDR) [23]. In stage one, two methods are proposed for the source domain to publish rating
+matrix differential privately to the target domain. In stage two, a deep auto-encoder and a deep
+neural network are utilized to model the published source rating matrix and target rating matrix,
+respectively, in the target domain. Embeddings of the same users in both domains are aligned.
+5.7 Discussion
+Inthissection,wehaveclassifiedexistingapproachesfortherecommendationwithuserfullyover-
+lap and item non-overlap into six kinds of methods. Among them, the first three (i.e., Collective
+Matrix Factorization, Tensor Factorization, and Factorization Machines) are traditional machine
+learning–based methods, which are in shallow structures. The last three (i.e., Deep Sharing User
+Representations,DeepDualKnowledgeTransfer,andDeepIntegrationofSourceDomainInforma-
+tion)aredeeplearning–basedmethods.Extensiveexperimentshaveshownthatmethodsbasedon
+deep learning generally outperform those based on traditional machine learning. This is because
+shallowstructuresareinsufficienttocapturecomplexnonlinearuser–iteminteractionswhiledeep
+neural networks endow models with better modeling abilities.
+Forthethreedeeplearning–basedmethods,theDeepSharingUserRepresentationsmethodutilize
+a shared structure to generate the representations of overlapped entities (i.e., users). This method
+only focuses on the similarities between domains and ignores the differences. Some approaches
+(i.e., DeepAPF and EATNN) overcome this problem by separating user modeling into a domain-
+specific part and a domain-shared part. However, the cross-domain knowledge transfer is only
+realized through the shared user representations, which may limit the performance of the model.
+TheDeepDualKnowledgeTransfermethodrealizesthebidirectionaldeeptransferofknowledgebe-
+tweendomains.However,asapproachesofthismethodindiscriminatelytransferknowledgefrom
+onedomaintotheother,irrelevantfactorsareeasilyintroducedasnoise,whichdegradesthemodel
+performance. Therefore, these approaches generally show satisfying performance when there are
+large similarities between domains and the data sparsity of the two domains is relatively close.
+TheDeepIntegrationofSourceDomainInformationmethodtreatsthetargetdomainasadominant
+role and all other domains as additional auxiliary information to improve the recommendation of
+the target domain. The structure and parameters of the model are customized for the target do-
+main, so it achieves good recommendation performance in the target domain. The limitation of
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 28 ---
+42:28 T. Zang et al.
+theseapproachesisthattheydonottakefulladvantageofthecomplementaryknowledgebetween
+domains.Tomakerecommendationsonthesourcedomain,itisnecessarytoretrainthemodelby
+exchanging the roles of the source domain and the target domain.
+6 DATASETS FOR CROSS-DOMAIN RECOMMENDATION
+Inthissection,weintroducedatasetsusedincross-domainrecommendation.Specifically,wefirst
+introducethreedatasetswithmultipledomains,namelyAmazon,Douban,andEpinions.Thenwe
+introduce datasets with a single domain such as movie, book, music, social interaction, point-of-
+interest, and others. Table 6 shows the results of our classification of datasets and the usage of
+these datasets by existing works. In the following, we detail the source and composition of each
+dataset and explain how each dataset can be applied to cross-domain recommendation tasks.
+6.1 Datasets with Multiple Domains
+Datasets that contain information from multiple domains are the most widely used datasets in
+cross-domain recommendation, as they perfectly fit the cross-domain recommendation problem
+scenarios.Withshareduseridentitiesamongdomains,itiseasytofindcorrespondingusersamong
+different domains and form cross-domain recommendation tasks. In general, there are three rep-
+resentative datasets with multiple domains: Amazon [1], Douban [5], and Epinions [7].
+• The Amazon dataset is crawled from Amazon, the world’s largest e-commerce platform,
+which has the most extensive behavior data volume and good diversity. This dataset con-
+tainsinformationof24differentdomains(e.g.,CDsandVinyl,Electronics,Movies,andTV),
+dependingonthetypeofitems.Foreachinteraction,ausergivesanexplicitratingscoreon
+ascaleof[1,5] to an item indicating the user’s preference for this item. At the same time,
+thisdatasetalsoincludesusers’reviewtextsonitems,theinteractiontimestamps,anditems’
+categories.
+• The Douban dataset is crawled from Douban, a renowned Chinese online social network,
+whereusersgiveratingstothreetypesofitems:movie,music,andbook.Thisdatasetconsists
+of three domains, that is, Douban-Movies, Douban-Music, and Douban-Books. Apart from
+ratings, this dataset also includes users’ profiles involving gender, age, place of residence,
+tag,andsoon,andtheattributesofitemssuchasnamesandownerships.Inaddition,social
+relationships among users are also available.
+• The Epinions dataset is extracted from Epinions, a popular product review website, provid-
+ing587distinctdomains(e.g.,Books,VideosandDVDs,BabyCare)andsub-domains.Auser
+offersbothanexplicitratingscoreonascaleof[1,5]andreviewstoanitemineachinterac-
+tion.Additionally,thisdatasetcompromisesuserprofilesincludingname,location,toprank,
+andsoon,andfeaturesofitemslikename,category,anddescription.Moreimportantly,trust
+statements and “experts,” i.e., category leads, top reviewers, or advisors, are also available
+in this dataset. A user scores other users positive trust statement, i.e., 1 when trusting their
+reviews, otherwise negative one, i.e., 0 and “experts” offer more reliable trust statements.
+Typically, datasets with multiple domains can generate two different kinds of cross-domain
+recommendation tasks. In most cases, any two domains can be used to generate a cross-domain
+recommendation task (e.g., Amazon-Movies and TV↔ Amazon-CDs and Vinyl, Douban-Movies
+↔ Douban-Music) where users partially/fully overlap, and items no-overlap. Alternatively, some
+domains together with domains from other datasets can form another kind of cross-domain rec-
+ommendation tasks (e.g., Amazon-Movie and TV↔ Douban-Movies, Amazon-Books↔ Douban-
+Books) where users no-overlap and items partially/fully overlap.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 29 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:29
+Table 6. A Summary of Datasets and Corresponding Papers
+Dataset Type Domain Type Name of Dataset Paper
+Datasets
+with
+Multiple
+Domain
+— Amazon [23,27, 33,42,46,48, 70,95–97,99,112,116,117,121] [43–45,60, 63,66–68,78,100, 102,104,109,114,127,128]
+— Douban [40,65, 101,107, 111,115, 118,122,124] [22,23, 47,68,74,75, 120,123, 126,127]
+— Epinions [22,72, 78,86,87,93]
+Datasets
+with
+Single
+Domain
+Movie
+MovieLens [29,31, 34,36,38,40, 41,46,54,55, 75,92,96,112,121–124] [18,25, 30,45,52,56, 65,69,81,82, 85,88,111, 115,126]
+Netflix [34,46, 56,57,71,75, 79–82,94,111, 112,115, 118,123]
+EachMovie [19,36, 41,46,54,55, 88,115]
+Music Yahoo-Music [58,112] Last.FM [110]
+Book Book-Crossing [36,41, 52,54,55,88] Library Thing [25,31, 38,92,112]
+Social
+Interaction
+Twitter [83,85, 98,105]
+Youtube [83–85,105]
+Weibo [47,74, 107]
+DBLP [69]
+Point
+of
+Interest
+Yelp [51,76, 90]
+Brightkite [76]
+Foursquare [76]
+Others Cheetah Mobile [42,43, 104]
+6.2 Datasets with Single Domain
+6.2.1 Movie. Movie datasets are favored by a majority of works, because they have innate
+shared movies in different categories, which can be treated as different domains to form cross-
+domain recommendation tasks. Also, as many movies in these datasets are in common, a recom-
+mendation scenario based on overlapping items can generate. There are three widely used movie
+datasets: MovieLens [11], Netflix [12], and EachMovie [6].
+• The MovieLens dataset is crawled from MovieLens, a well-received movie recommendation
+website, which contains a group of datasets leveled by a rating scale. Among them three
+stable benchmark datasets, i.e., MovieLens-100K, MovieLens-1M, and MovieLens-20M, are
+mostpopular.Thedifferencesbetweenthemarethattheyhaveadistinctvolumeofinterac-
+tions. Each interaction in this dataset includes ratings on a scale of [0.5,5] with half-rating
+increments, attributes of movies, and tags user-generated. Movies are separated into 18 dis-
+tinct genres including Action, Adventure, Horror, and so on.
+• TheNetflixdataset,offeredbyNetflixforacompetition,consistsofabout100,000,000ratings
+for 17,770 movies given by 480,189 users. Each interaction consists of ratings on a scale of
+[1,5], the interaction time, and attributes of movies.
+• TheEachMoviedatasetisextractedfromEachMovierecommendationservicecompromising
+2,811,983 ratings from 1 to 6 entered by 72,916 users for 1,628 different movies.
+6.2.2 Book. The cross-domain book recommendation is another prevalent task. Book-
+Crossing [2] and LibraryThing [10] are two majorly adopted datasets for the task.
+• The Book-Crossing dataset is crawled from the Book-Crossing community contains 278,858
+users with 1,149,780 ratings about 271,379 books. Interactions in this dataset compromise
+explicitratingsonascaleof[1,10]tobooks.Demographicinformationaboutusersincluding
+locationandageareprovided,whilecontent-basedinformationofeachbook,i.e.,tile,author,
+year of publication, and publisher, are given.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 30 ---
+42:30 T. Zang et al.
+• The Library Thing dataset is collected from Library Thing, an online book review website,
+which publishes information about books and enables users to create their virtual libraries
+and tag books. It consists of 2,056,487 tuples with 7,279 users, 37,232 books, and 10,559 tags.
+In each dataset, a user gives ratings ranged between 1 and 5, reviews, tags to a book. In
+addition, friend relations among users are given that are similar to the trust relations of
+social networks in Epinions.
+Although user identities are not identical across different datasets, each book in these datasets
+is labeled by a unique ISBN ID. It is possible to match the same book in different domains to
+build cross-domain recommendation scenarios where users do not overlap and items are fully or
+partially overlapped.
+6.2.3 Music. Music datasets record user-music interactions and Yahoo! Music [15]and
+Last.FM [9] are two representative music datasets.
+• The Yahoo! Music dataset, offered by Yahoo Research, consists of a wealth of information
+aboutmusic.Usersgiveexplicitratingstoentitiesoffourdifferenttypes,i.e.,tracks,albums,
+artists, and genres, constituting four types of interactions. In addition to ratings, each inter-
+action also contains attributes of entities.
+• The Last.FM is released by HetRec in 2011. Different from previously introduced datasets,
+this dataset contains the number of times a song has been listened to by a user instead of
+explicit ratings as well as tags generated by the user.
+6.2.4 Social Interaction. In most instances, social interaction datasets are used as auxiliary in-
+formation to assist cross-domain recommendation. Twitter [13], Youtube [17], Weibo [14], and
+DBLP [4] are four typically used datasets.
+• The Twitter dataset is crawled from one of the most widespread social networks, Twitter.
+Each interaction includes tweet content, the interaction time, and tags users generated.
+• The Youtube dataset, given by Youtube, consists of user-video interactions provided with
+video ID, video title, label, class, the interaction time, and detailed description.
+• The Weibo dataset is crawled from the largest Chinese Twitter Weibo. Each tweet contains
+tweet content, user identification, interaction time, comments, and tags. Each user owns a
+profile of gender, name, followers, and followees, which is possible to form a social relation
+network.
+• The DBLP dataset is offered by a famous citation network DBLP. Each interaction compro-
+misespaper,abstract,authors,year,venue,title,andcitations.Moreover,citationsofpapers
+are used to construct a social relation network.
+6.2.5 Point-of-Interest. Point-of-interestdatasetsrecordthebehaviorsofusersatthePoint-of-
+Interest(POI),whicharewidelyusedforcross-domainvenuerecommendation.Themostpopular
+POI datasets includeYelp [16] and two check-in datasets,Brightkite [3]andFoursquare [8].
+• The Yelp dataset is offered by the largest review site in the U.S., i.e., Yelp, for a challenge.
+This dataset consists of ratings on a scale of [1,5], reviews, and tips of each interaction as
+well as social relation network.
+• TheBrightkite datasetisextractedfromalocation-basedsocialnetworkingserviceprovider
+Brightkite, where users shared their locations by checking-in. Interactions with check-in
+time and location as well as friendship network are available in this dataset.
+• The Foursquare dataset is collected from Foursquare, a location data platform for under-
+standinghowpeoplemovethroughtherealworld.Thedatasetconsistsofcheck-indatafor
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 31 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:31
+differentcitiesaccompaniedbytimestamps,GPScoordinates,andsemanticmeaning(repre-
+sented by fine-grained venue categories).
+6.2.6 Others.
+• The Cheetah Mobile dataset is a mobile dataset collected from Cheetah. It consists of two
+domains, that is, app installation and news browsing, which makes it naturally fit for cross-
+domainrecommendationscenarioswhereusersoverlapbutitemsdonot.Eachinteractionin
+thenewsbrowsingdomaincontainscontentsofnews,theinteractiontime,anduserprofiles,
+while each interaction of app installation includes app IDs and some metadata about both
+users and apps.
+7 FUTURE DIRECTIONS AND CHALLENGES
+While existing works have established a solid foundation for cross-domain recommendation re-
+search, there are still some further opportunities. In this section, we discuss some future research
+directions and the main challenges for them.
+7.1 Exploring Unstudied Recommendation Scenarios
+AswehaveintroducedinSection2.2.1,basedonourproposedtaxonomy,thereexistninedifferent
+recommendation scenarios for cross-domain recommendation. However, three of them (i.e., user
+partial overlap and item partial overlap, user partial overlap and item full overlap, and user full
+overlap and item partial overlap) have not been studied so far. These three recommendation sce-
+narios all assume that both the users and the items of two domains overlap with each other. With
+theincreaseinthenumberofserviceplatforms,moreandmoreusersbegintointeractonmultiple
+platformswithsimilarfunctions,whichmakesthegenerationofsuchdatasetspossible.Forexam-
+ple, the same users watch videos on Tencent and iQIYI, which makes user sets of these two plat-
+forms overlap. At the same time, there are the same videos (i.e., the items) provided by these two
+platforms.Therefore,adatasetsupportingthesekindsofstudiescanbeformed.Thesamephenom-
+enon also exists on e-commerce platforms like Taobao and Amazon. Therefore, future researches
+oncross-domainrecommendationcanbeconductedundertheseunexploredrecommendationsce-
+narios. The main challenge in performing cross-domain recommendation in these scenarios lies
+in designing customized knowledge transfer mechanisms so that cross-domain knowledge can be
+transferred through both overlapping users and overlapping items. Existing knowledge transfer
+mechanisms are designed either only for overlapping users or only for overlapping items, but
+notforboth.Becauseusersanditemshavedifferentcharacteristicsandcontaininterrelatedinfor-
+mation, it is difficult to obtain satisfactory performance by directly applying existing knowledge
+transfer mechanisms.
+7.2 Adopting the Latest Advances in Deep Learning
+The cross-domain recommendation problem can be regarded as a sub-problem of the recommen-
+dation system, which is closely related to the traditional recommendation problem. Therefore,
+the methods proposed in traditional recommendation problems, especially the ways of extracting
+knowledge in each domain, can be directly referred to and applied to cross-domain recommen-
+dation problems. Moreover, technological developments in other related fields can also be intro-
+duced. For example, technologyin the field of natural language processingcan be used to process
+user comments and item contents that act as auxiliary information, and technology in the field
+of computer vision can be used to process visual information of items [66]. When adopting the
+latestadvancesin deeplearning,e.g.,meta-learning,forcross-domainrecommendation,themain
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 32 ---
+42:32 T. Zang et al.
+challenge lies in leveraging the advantages of these new advances to meet the unique characteris-
+tics of cross-domain recommendation.
+Intermsofspecificmethods,Huetal.[43]utilizedamemorynetwork toattentivelyextractuse-
+fulinformationtobetransferredfromtextcontent.Haoetal.[39]proposedanAdversarialFeature
+Translation framework. The generator aims to generate item candidates in all domains that users
+mayclickandthediscriminatoraimstodistinguishuser’srealclickeditemsfromthefakeclicked
+items provided by the generator. Li et al. [59]alsoproposedanadversarial learning framework
+in which the generator produces users’ domain-independent embeddings and the discriminator
+is trained to make user embeddings in the two domains become statistically indistinguishable.
+Zhu et al. [128] proposed to incorporate the strengths of meta-learning into cross-domain recom-
+mendationandlearnedapersonalizedbridgemappingfunctionforeachuserintheEMCDR-based
+framework[75].However,withtherapiddevelopmentofdeeplearningandneuralnetworks,there
+arestillmanynewtechnologiesandstructuresthatcanbeutilizedtoimprovetheperformanceof
+cross-domain recommendation.
+7.3 Exploring Robustness of Recommendation
+Robustness is critical to the generalization of models. If the robustness of a model is poor, then
+a little disturbance may greatly damage the prediction accuracy. There are two main challenges
+in achieving robustness of models in cross-domain recommendation. First, it is a great challenge
+to transfer useful knowledge between domains while avoiding negative transfer. The transferred
+knowledge may contain noise and hence reduce the robustness of the models. Second, cross-
+domain recommendation models tend to be more complex, because they consider not only ex-
+tracting useful knowledge within each domain but also transferring such knowledge across do-
+mains. Complex models are more susceptible to noise interference and have lower robustness.
+There have been several studies on the robustness of cross-domain recommendation models. Yan
+etal.[104]proposedanewACDNthatisbasedonthesimilarframeworkofCoNet.Whenlearning
+parameters, ACDN adds intentional perturbations on the embedding representations to generate
+adversarial examples and help to learn robust parameters. Zhang et al. [111, 112] aimed at the
+“negative transfer” problem and applied domain adaptation functions to ensure the consistency
+of the transferred knowledge, which can enhance the robustness of the models. However, these
+are only preliminary explorations, and there is still a large research space on the robustness of
+cross-domain recommendation models.
+7.4 Scalability of Deep Cross-domain Recommendation Models
+The scalability of recommendation systems refers to whether the proposed models can perform
+recommendations effectively and timely when facing large-scale datasets. Model scalability is at-
+tracting more and more attention that is because, with the rapid development of informatization
+and digitalization, the amount of information grows exponentially. For recommendation systems,
+more and more users register and use a service or system, a large number of new products or
+items are produced and released every day, and tens of billions of user logs are generated every
+moment. All these components lead to the generation of a large volume of huge datasets, which
+presentsagreatchallengetothescalabilityoftheproposedrecommendationmodelswhenapplied
+to real-world applications. For cross-domain recommendation, there are two main challenges in
+designing scalable models of cross-domain recommendation. On the one hand, compared with
+single-domain recommendation models, cross-domain recommendation models generally have
+more complex structures as they need to transfer knowledge across domains. On the other hand,
+cross-domain recommendation integrates information from multiple domains. This indicates that
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 33 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:33
+the size of datasets becomes much larger than that of datasets in single-domain recommendation.
+Therefore, cross-domain recommendation typically requires longer training time.
+7.5 Explainability of Cross-domain Recommendation
+In recent years, the explainability of recommendations has become a hot research topic. Studies
+on the explainability of recommendations generally fall into two categories. The first category
+of studies focuses on the explainability of recommendation results, that is, explaining why items
+are recommended to a specific user. Metadata such as user profiles, textual contents, and reviews
+are widely utilized. Some approaches directly highlight the most important words or phrases in
+the related reviews to explain the recommendations. Other approaches rely on specially designed
+language models to generate textual explanations. Knowledge graphs are also broadly exploited
+as they can establish multi-hop relations between users and items. They can directly give expla-
+nations, for example, a recommended movie is starred by the same actor from another movie the
+user has watched. The second category of studies focuses on the explainability of models them-
+selves,thatis,howthemodelsgeneratetherecommendeditems.Duetothecapabilitytopinpoint
+and amplify salient features that greatly affect the recommendation, attention mechanisms are
+regarded as a reasonable and reliable way to explain the decision-making procedure in many ap-
+proaches [108]. By visualizing the weights of the attention mechanisms, it can explicitly indicate
+which part of the information is more important or which step of inputs is more strongly associ-
+ated with the outputs. Moreover, some dimensionality reduction methods, such as T-Distributed
+Stochastic Neighbor Embedding, map the learned higher-dimensional latent representations to
+lower-dimensionalspace(i.e.,2D or3D spaces),arealso usedto interprettheintermediateresults
+of models.
+In the context of cross-domain recommendation, however, there still exist two main challenges
+in studying the explainability of models. First, from the perspective of explainability of recom-
+mendation results, due to the differences between domains, the metadata, especially the textual
+contents and reviews, may use different languages and have different styles. This may impair the
+readability of the generated explanations as the generated explanations will include both within-
+domaininformationandcross-domaininformation.Second,fromtheperspectiveofexplainability
+ofmodelsthemselves,ascross-domainrecommendationmodelsneedtoperformknowledgetrans-
+fer between domains, many additional factors, such as within-domain knowledge, cross-domain
+knowledge,domain-specificrepresentations,anddomain-invariantrepresentations,shouldbecon-
+sidered when improving the model explainability. We believe that if the abovementioned chal-
+lenges could be addressed, then cross-domain models with explainability would be beneficial to
+improvethetransparency,persuasiveness,andtrustworthinessofcross-domainrecommendation.
+8 CONCLUSION
+In this article, we provide a comprehensive and systematic investigation on cross-domain recom-
+mendation,whichisapowerfultooltosolvethedatasparsityandcold-startproblemsintraditional
+recommendersystems.Wefirstproposedatwo-leveltaxonomyofcross-domainrecommendation
+scenarios and recommendation tasks for organizing and clustering existing works. Under each
+research scenario, we systematically sort out and summarize existing research works in terms of
+methods being used. Moreover, a detailed introduction about frequently used datasets including
+datasets with multiple domains and datasets with a single domain is provided. Finally, we discuss
+some promising potential research directions for further research on cross-domain recommen-
+dation. We hope that this survey can provide both newcomers and experts of cross-domain rec-
+ommendation with a comprehensive understanding of the problem definition of this field, clarify
+existing works clearly, and shed some light on future studies.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 34 ---
+42:34 T. Zang et al.
+REFERENCES
+[1] [n.d.]. Amazon. 2018. Retrieved from http://jmcauley.ucsd.edu/data/amazon.
+[2] [n.d.]. Book-Crossing. 2004. Retrieved fromhttp://www2.informatik.uni-freiburg.de/~cziegler/BX/.
+[3] [n.d.]. Brightkite. 2011. Retrieved from http://snap.stanford.edu/data/loc-brightkite.html.
+[4] [n.d.]. DBLP. 2019. Retrieved from https://dblp.uni-trier.de/xml/.
+[5] [n.d.]. Douban. Retrieved from https://www.douban.com/.
+[6] [n.d.]. EachMovie. 2003. Retrieved from https://www.cs.cmu.edu/~lebanon/IR-lab.htm.
+[7] [n.d.]. Epinions. 2011. Retrieved from https://projet.liris.cnrs.fr/red/.
+[8] [n.d.]. Foursquare. 2013. Retrieved from https://archive.org/details/201309_foursquare_dataset_umn.
+[9] [n.d.]. Last.FM. Retrieved from https://www.last.fm/.
+[10] [n.d.]. LibraryThing. Retrieved from https://www.librarything.com.
+[11] [n.d.]. MovieLens. 2019. Retrieved from https://grouplens.org/datasets/movielens/.
+[12] [n.d.]. Netflix. 2009. Retrieved fromhttps://netflixprize.com/index.html.
+[13] [n.d.]. Twitter. Retrieved fromhttps://twitter.com/.
+[14] [n.d.]. Weibo. Retrieved from https://weibo.com/.
+[15] [n.d.]. Yahoo!Music. Retrieved fromhttp://webscope.sandbox.yahoo.com/.
+[16] [n.d.]. Yelp. Retrieved from https://www.yelp.com/dataset.
+[17] [n.d.]. Youtube. 2019. Retrieved from https://github.com/google/youtube-8m.
+[18] Deepak Agarwal, Bee-Chung Chen, and Bo Long. 2011. Localized factor models for multi-context recommendation.
+In Proceedings of the 17th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining.ACM,
+609–617.
+[19] Shlomo Berkovsky, Tsvi Kuflik, and Francesco Ricci. 2007. Cross-domain mediation in collaborative filtering. In
+Proceedings of the 11th International Conference, on User Modeling (UM’07), Lecture Notes in Computer Science,
+Vol. 4511. Springer, 355–359.
+[20] Ye Bi, Liqiang Song, Mengqiu Yao, Zhenyu Wu, Jianming Wang, and Jing Xiao. 2020. DCDIR: A deep cross-domain
+recommendationsystemforcoldstartusersininsurancedomain.InProceedingsofthe43rdInternationalACMSIGIR
+Conference on Research and Development in Information Retrieval (SIGIR’20). ACM, 1661–1664.
+[21] Ye Bi, Liqiang Song, Mengqiu Yao, Zhenyu Wu, Jianming Wang, and Jing Xiao. 2020. A heterogeneous information
+network based cross domain insurance recommendation system for cold start users. InProceedingsofthe43rdInter-
+national ACM SIGIR Conference on Research and Development in Information Retrieval (SIGIR’20). ACM, 2211–2220.
+[22] Chaochao Chen, Liang Li, Bingzhe Wu, Cheng Hong, Li Wang, and Jun Zhou. 2020. Secure social recommendation
+based on secret sharing. In Proceedings of the 24th European Conference on Artificial Intelligence (ECAI’20), Frontiers
+in Artificial Intelligence and Applications,Vol. 325. IOS Press, 506–512.
+[23] ChaochaoChen,HuiwenWu,JiajieSu,LingjuanLyu,XiaolinZheng,andLiWang.2022.DifferentialPrivateKnowl-
+edge Transfer forPrivacy-Preserving Cross-Domain Recommendation. In WWW’22: The ACM Web Conference 2022,
+Virtual Event, Lyon, France, April 25-29, 2022. ACM, 1455–1465.
+[24] ChongChen,MinZhang,ChenyangWang,WeizhiMa,MinmingLi,YiqunLiu,andShaopingMa.2019.Anefficient
+adaptive transfer neural network for social-aware recommendation. In Proceedings of the 42nd International ACM
+SIGIR Conference on Research and Development in Information Retrieval (SIGIR’19). ACM, 225–234.
+[25] Wei Chen, Wynne Hsu, and Mong-Li Lee. 2013. Making recommendations from multiple domains. InProceedings of
+the 19th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining (KDD’13). ACM, 892–900.
+[26] PaoloCremonesi,AntonioTripodi,andRobertoTurrin.2011.Cross-domainrecommendersystems.InProceedingsof
+the2011IEEE11thInternationalConferenceonDataMiningWorkshops(ICDMW’11).IEEEComputerSociety,496–503.
+[27] Qiang Cui, Tao Wei, Yafeng Zhang, and Qing Zhang. 2020. HeroGRAPH: A heterogeneous graph framework for
+multi-target cross-domain recommendation. In Proceedings of the 3rd Workshop on Online Recommender Systems
+and User Modeling Co-located with the 14th ACM Conference on Recommender Systems (RecSys’20), CEUR Workshop
+Proceedings, Vol. 2715. CEUR-WS.org.
+[28] Ali Mamdouh Elkahky, Yang Song, and Xiaodong He. 2015. A multi-view deep learning approach for cross domain
+user modeling in recommendation systems. In Proceedings of the 24th International Conference on World Wide Web,
+(WWW’15). ACM, 278–288.
+[29] Manuel Enrich, Matthias Braunhofer, and Francesco Ricci. 2013. Cold-start management with cross-domain collab-
+orative filtering and tags. In Proceedings of the 14th International Conference on E-Commerce and Web Technologies
+(EC-Web’13), Lecture Notes in Business Information Processing, Vol. 152. Springer, 101–112.
+[30] Zhou Fang, Sheng Gao, Bo Li, Juncen Li, and Jianxin Liao. 2015. Cross-domain recommendation via tag matrix
+transfer. In Proceedings of the IEEE International Conference on Data Mining Workshop (ICDMW’15). IEEE Computer
+Society, 1235–1240.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 35 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:35
+[31] Ignacio Fernández-Tobías and Iván Cantador. 2014. Exploiting social tags in matrix factorization models for cross-
+domain collaborative filtering. In Proceedings of the 1st Workshop on New Trends in Content-based Recommender
+Systems Co-located with the 8th ACM Conference on Recommender Systems (CBRecSys@RecSys’14) CEUR Workshop
+Proceedings, Vol. 1245. CEUR-WS.org, 34–41.
+[32] IgnacioFernández-Tobías,IvánCantador,MariusKaminskas,andFrancescoRicci.2012.Cross-domainrecommender
+systems: A survey of the state of the art. InSpanish Conference on Information Retrieval. 1–12.
+[33] Wenjing Fu, Zhaohui Peng, Senzhang Wang, Yang Xu, and Jin Li. 2019. Deeply fusing reviews and contents for
+cold start users in cross-domain recommendation systems. In Proceedings of the 33rd AAAI Conference on Artificial
+Intelligence(AAAI’19),the31stInnovativeApplicationsofArtificialIntelligenceConference(IAAI’19),andthe9thAAAI
+Symposium on Educational Advances in Artificial Intelligence (EAAI’19). AAAI Press, 94–101.
+[34] ChenGao,XiangningChen,FuliFeng,KaiZhao,XiangnanHe,YongLi,andDepengJin.2019.Cross-domainrecom-
+mendation without sharing user-relevant data. In Proceedings of the World Wide Web Conference (WWW’19).ACM,
+491–502.
+[35] ChenGao,YongLi,FuliFeng,XiangningChen,KaiZhao,XiangnanHe,andDepengJin.2022.Cross-domainrecom-
+mendation with bridge-item embeddings.ACMTrans.Knowl.Discov.Data16, 1 (2022), 2:1–2:23.
+[36] Sheng Gao, Hao Luo, Da Chen, Shantao Li, Patrick Gallinari, and Jun Guo. 2013. Cross-domain recommendation
+via cluster-level latent factor model. In Proceedings of the European Conference on Machine Learning and Knowledge
+Discovery in Databases ECML PKDD’13), Lecture Notes in Computer Science, Vol. 8189. Springer, 161–176.
+[37] LeiGuo,LiTang,TongChen,LeiZhu,QuocVietHungNguyen,andHongzhiYin.2021.DA-GCN:Adomain-aware
+attentive graph convolution network for shared-account cross-domain sequential recommendation. In Proceedings
+of the 30th International Joint Conference on Artificial Intelligence (IJCAI’21). ijcai.org, 2483–2489.
+[38] Peng Hao, Guangquan Zhang, and Jie Lu. 2016. Enhancing cross domain recommendation with domain dependent
+tags. InProceedings of the IEEE International Conference on Fuzzy Systems (FUZZ-IEEE’16). IEEE, 1266–1273.
+[39] Xiaobo Hao, Yudan Liu, Ruobing Xie, Kaikai Ge, Linyao Tang, Xu Zhang, and Leyu Lin. 2021. Adversarial feature
+translation for multi-domain recommendation. In Proceedings of the 27th ACM SIGKDD Conference on Knowledge
+Discovery and Data Mining (KDD’21). ACM, 2964–2973.
+[40] Jia He, Rui Liu, Fuzhen Zhuang, Fen Lin, Cheng Niu, and Qing He. 2018. A general cross-domain recommendation
+frameworkviabayesianneuralnetwork.InProceedingsoftheIEEEInternationalConferenceonDataMining(ICDM’18).
+IEEE Computer Society, 1001–1006.
+[41] MingHe,JiulingZhang,PengYang,andKaishengYao.2018.Robusttransferlearningforcross-domaincollaborative
+filtering using multiple rating patterns approximation. In Proceedings of the 11th ACM International Conference on
+Web Search and Data Mining (WSDM’18). ACM, 225–233.
+[42] GuangnengHu,YuZhang,andQiangYang.2018.CoNet:Collaborativecrossnetworksforcross-domainrecommen-
+dation.InProceedingsofthe27thACMInternationalConferenceonInformationandKnowledgeManagement(CIKM’18).
+ACM, 667–676.
+[43] Guangneng Hu, Yu Zhang, and Qiang Yang. 2018. MTNet: A neural approach for cross-domain recommendation
+with unstructured text.KDD Deep Learn. Day (2018), 1–10.
+[44] LiangHu,JianCao,GuandongXu,LongbingCao,ZhipingGu,andCanZhu.2013.Personalizedrecommendationvia
+cross-domain triadic factorization. In Proceedings of the 22nd International World Wide Web Conference (WWW’13).
+International World Wide Web Conferences Steering Committee/ACM, 595–606.
+[45] Ling Huang, Zhi-Lin Zhao, Chang-Dong Wang, Dong Huang, and Hong-Yang Chao. 2019. LSCD: Low-rank and
+sparse cross-domain recommendation. Neurocomputing 366 (2019), 86–96.
+[46] Tomoharu Iwata and Koh Takeuchi. 2015.Cross-domain recommendation without shared users or items by sharing
+latent vector distributions. In Proceedings of the 18th International Conference on Artificial Intelligence and Statistics
+(AISTATS’15), JMLR Workshop and Conference Proceedings, Vol. 38. JMLR.org.
+[47] MengJiang,PengCui,NicholasJingYuan,XingXie,andShiqiangYang.2016.Littleismuch:Bridgingcross-platform
+behaviors through overlapped crowds. In Proceedings of the 30th AAAI Conference on Artificial Intelligence. AAAI
+Press, 13–19.
+[48] SeongKu Kang, Junyoung Hwang, Dongha Lee, and Hwanjo Yu. 2019. Semi-supervised learning for cross-domain
+recommendation to cold-start users. In Proceedings of the 28th ACM International Conference on Information and
+Knowledge Management (CIKM’19). ACM, 1563–1572.
+[49] Muhammad Murad Khan, Roliana Ibrahim, and Imran Ghani. 2017. Cross domain recommender systems: A system-
+atic literature review.ACM Comput. Surv. 50, 3 (2017), 36:1–36:34.
+[50] YehudaKoren.2008.Factorizationmeetstheneighborhood:Amultifacetedcollaborativefilteringmodel.InProceed-
+ings of the 14th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining. ACM, 426–434.
+[51] AditKrishnan,MahashwetaDas,MangeshBendre,HaoYang,andHariSundaram.2020.Transferlearningviacontex-
+tual invariants for one-to-many cross-domain recommendation. In Proceedings of the 43rd International ACM SIGIR
+Conference on Research and Development in Information Retrieval (SIGIR’20). ACM, 1081–1090.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 36 ---
+42:36 T. Zang et al.
+[52] AnilKumar,NiteshKumar,MuzammilHussain,SantanuChaudhury,andSumeetAgarwal.2014.Semanticclustering-
+based cross-domain recommendation. InProceedings of the IEEE Symposium on Computational Intelligence and Data
+Mining (CIDM’14). IEEE, 137–141.
+[53] Bin Li. 2011. Cross-domain collaborative filtering: A brief survey. In Proceedings of the IEEE 23rd International Con-
+ference on Tools with Artificial Intelligence (ICTAI’11). IEEE Computer Society, 1085–1086.
+[54] BinLi,QiangYang,andXiangyangXue.2009.Canmoviesandbookscollaborate?Cross-domaincollaborativefilter-
+ingforsparsityreduction.InProceedingsofthe21stInternationalJointConferenceonArtificialIntelligence(IJCAI’09),
+Craig Boutilier (Ed.). 2052–2057.
+[55] Bin Li, Qiang Yang, and Xiangyang Xue. 2009. Transfer learning for collaborative filtering via a rating-matrix gen-
+erativemodel.InProceedingsofthe26thAnnualInternationalConferenceonMachineLearning(ICML’09),ACMInter-
+national Conference Proceeding Series, Vol. 382. ACM, 617–624.
+[56] Bin Li, Xingquan Zhu, Ruijiang Li, and Chengqi Zhang. 2015. Rating knowledge sharing in cross-domain collabora-
+tive filtering.IEEE Trans. Cybernet. 45, 5 (2015), 1054–1068.
+[57] Bin Li, Xingquan Zhu, Ruijiang Li, Chengqi Zhang, Xiangyang Xue, and Xindong Wu. 2011. Cross-domain collabo-
+rativefilteringovertime.InProceedingsofthe22ndInternationalJointConferenceonArtificialIntelligence(IJCAI’11).
+IJCAI/AAAI, 2293–2298.
+[58] Chung-Yi Li and Shou-De Lin. 2014. Matching users and items across domains to improve the recommendation
+quality. In Proceedings of the 20th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining,
+(KDD’14). ACM, 801–810.
+[59] Chenglin Li, Mingjun Zhao, Huanming Zhang, Chenyun Yu, Lei Cheng, Guoqiang Shu, Beibei Kong, and Di Niu.
+2022.RecGURU:Adversariallearningofgeneralizeduserrepresentationsforcross-domainrecommendation.InPro-
+ceedings of the 15th ACM International Conference on Web Search and Data Mining (WSDM’22). ACM, 571–581.
+[60] Jin Li, Zhaohui Peng, Senzhang Wang, Xiaokang Xu, Philip S. Yu, and Zhenyun Hao. 2020. Heterogeneous graph
+embedding for cross-domain recommendation through adversarial learning. In Proceedings of the 25th International
+ConferenceonDatabaseSystemsforAdvancedApplicationsDASFAA’20) LectureNotesinComputerScience,Vol.12114.
+Springer, 507–522.
+[61] Lile Li, Quan Do, and Wei Liu. 2019. Cross-domain recommendation via coupled factorization machines. In Pro-
+ceedings of the 33rd AAAI Conference on Artificial Intelligence (AAAI’19), the 31st Innovative Applications of Artificial
+IntelligenceConference(IAAI’19),the9thAAAISymposiumonEducationalAdvancesinArtificialIntelligence(EAAI’19).
+AAAI Press, 9965–9966.
+[62] PanLiandAlexanderTuzhilin.2020.DDTCDR:Deepdualtransfercrossdomainrecommendation.InProceedingsof
+the 13th ACM International Conference on Web Search and Data Mining (WSDM’20). ACM, 331–339.
+[63] PanLiandAlexanderTuzhilin.2021.Dualmetriclearningforeffectiveandefficientcross-domainrecommendations.
+arXiv:2104.08490. Retrieved from https://arxiv.org/abs/2104.08490.
+[64] Siqing Li, Liuyi Yao, Shanlei Mu, Wayne Xin Zhao, Yaliang Li, Tonglei Guo, Bolin Ding, and Ji-Rong Wen. 2021.
+Debiasing learning based cross-domain recommendation. In Proceedings of the 27th ACM SIGKDD Conference on
+Knowledge Discovery and Data Mining (KDD’21). ACM, 3190–3199.
+[65] Jianxun Lian, Fuzheng Zhang, Xing Xie, and Guangzhong Sun. 2017. CCCFNet: A content-boosted collaborative
+filtering neural network for cross domain recommender systems. InProceedings of the 26th International Conference
+on World Wide Web Companion. ACM, 817–818.
+[66] Jian Liu, Pengpeng Zhao, Fuzhen Zhuang, Yanchi Liu, Victor S. Sheng, Jiajie Xu, Xiaofang Zhou, and Hui Xiong.
+2020. Exploiting aesthetic preference in deep cross networks for cross-domain recommendation. In Proceedings of
+the World Wide Web Conference (WWW’20). ACM / IW3C2, 2768–2774.
+[67] Meng Liu, Jianjun Li, Guohui Li, and Peng Pan. 2020. Cross domain recommendation via bi-directional transfer
+graph collaborative filtering networks. In Proceedings of the 29th ACM International Conference on Information and
+Knowledge Management (CIKM’20). ACM, 885–894.
+[68] WeimingLiu,XiaolinZheng,MenglingHu,andChaochaoChen.2022.CollaborativeFilteringwithAttributionAlign-
+ment for Review-based Non-overlapped Cross Domain Recommendation. In WWW’22: The ACM Web Conference
+2022, Virtual Event, Lyon, France, April 25 - 29, 2022. ACM, 1181–1190.
+[69] Yan-Fu Liu, Cheng-Yu Hsu, and Shan-Hung Wu. 2015. Non-linear cross-domain collaborative filtering via hyper-
+structuretransfer.InProceedingsofthe32ndInternationalConferenceonMachineLearning(ICML’15),JMLRWorkshop
+and Conference Proceedings, Vol. 37. JMLR.org, 1190–1198.
+[70] Babak Loni, Yue Shi, Martha A. Larson, and Alan Hanjalic. 2014. Cross-domain collaborative filtering with factor-
+izationmachines.InProceedingsofthe36thEuropeanConferenceonIRResearch(ECIR’14),LectureNotesinComputer
+Science, Vol. 8416. Springer, 656–661.
+[71] ZhongqiLu,WeikePan,EvanWeiXiang,QiangYang,LiliZhao,andErhengZhong.2013.Selectivetransferlearning
+for cross domain recommendation. In Proceedings of the 13th SIAM International Conference on Data Mining. SIAM,
+641–649.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 37 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:37
+[72] Hao Ma, Haixuan Yang, Michael R. Lyu, and Irwin King. 2008. SoRec: Social recommendation using probabilistic
+matrixfactorization.InProceedingsofthe17thACMConferenceonInformationandKnowledgeManagement(CIKM’08).
+ACM, 931–940.
+[73] MuyangMa,PengjieRen,YujieLin,ZhuminChen,andJunMa.2019.π-Net:Aparallelinformation-sharingnetwork
+for shared-account cross-domain sequential recommendations, In Proceedings of the 42nd International ACM SIGIR
+Conference on Research and Development in Information Retrieval (SIGIR’19). 685–694.
+[74] Weizhi Ma, Min Zhang, Chenyang Wang, Cheng Luo, Yiqun Liu, and Shaoping Ma. 2018. Your tweets reveal what
+youlike:Introducingcross-mediacontentinformationintomulti-domainrecommendation.InProceedingsofthe27th
+International Joint Conference on Artificial Intelligence (IJCAI’18). ijcai.org, 3484–3490.
+[75] Tong Man, Huawei Shen, Xiaolong Jin, and Xueqi Cheng. 2017. Cross-domain recommendation: An embedding
+and mapping approach. In Proceedings of the 26th International Joint Conference on Artificial Intelligence (IJCAI’17).
+ijcai.org, 2464–2470.
+[76] Jarana Manotumruksa, Dimitrios Rafailidis, Craig Macdonald, and Iadh Ounis. 2019. On cross-domain transfer in
+venue recommendation. In Proceedings of the 41st European Conference on IR Research (ECIR’9), Lecture Notes in
+Computer Science, Vol. 11437. Springer, 443–456.
+[77] Marcelo Garcia Manzato. 2013. gSVD++: Supporting implicit feedback on recommender systems with metadata
+awareness. InProceedings of the 28th Annual ACM Symposium on Applied Computing (SAC’13). ACM, 908–913.
+[78] NimaMirbakhshandCharlesX.Ling.2015.Improvingtop-nrecommendationforcold-startusersviacross-domain
+information. ACM Trans. Knowl. Discov. Data 9, 4 (2015), 33:1–33:19.
+[79] OrlyMoreno,BrachaShapira,LiorRokach,andGuyShani.2012.TALMUD:Transferlearningformultipledomains.
+InProceedingsofthe21stACMInternationalConferenceonInformationandKnowledgeManagement(CIKM’12).ACM,
+425–434.
+[80] Weike Pan, Nathan Nan Liu, Evan Wei Xiang, and Qiang Yang. 2011. Transfer learning to predict missing ratings
+via heterogeneous user feedbacks. In Proceedings of the 22nd International Joint Conference on Artificial Intelligence
+(IJCAI’11. IJCAI/AAAI, 2318–2323.
+[81] Weike Pan, Evan Wei Xiang, Nathan Nan Liu, and Qiang Yang. 2010. Transfer learning in collaborative filtering for
+sparsity reduction. InProceedings of the 24th AAAI Conference on Artificial Intelligence (AAAI’10). AAAI Press.
+[82] WeikePan,EvanWeiXiang,andQiangYang.2012.Transferlearningincollaborativefilteringwithuncertainratings.
+InProceedings of the 26th AAAI Conference on Artificial Intelligence. AAAI Press.
+[83] Dilruk Perera and Roger Zimmermann. 2017. Exploring the use of time-dependent cross-network information for
+personalized recommendations. InProceedings of theACM on Multimedia Conference (MM’17). ACM, 1780–1788.
+[84] Dilruk Perera and Roger Zimmermann. 2018. LSTM networks for online cross-network recommendations. In Pro-
+ceedings of the 27th International Joint Conference on Artificial Intelligence (IJCAI’18). ijcai.org, 3825–3833.
+[85] Dilruk Perera and Roger Zimmermann. 2020. Towards comprehensive recommender systems: Time-aware unified
+recommendations based on listwise ranking of implicit cross-network data. In Proceedings of the 34th AAAI Con-
+ference on Artificial Intelligence (AAAI 2020), the 32nd Innovative Applications of Artificial Intelligence Conference
+(IAAI’20), The 10th AAAI Symposium on Educational Advances in Artificial Intelligence (EAAI’20). AAAI Press, 189–
+197.
+[86] DimitriosRafailidisandFabioCrestani.2016.Top-nrecommendationviajointcross-domainuserclusteringandsim-
+ilaritylearning.InProceedingsoftheEuropeanConferenceonMachineLearningandKnowledgeDiscoveryinDatabases
+ECML PKDD’16), Lecture Notes in Computer Science, Vol. 9852. Springer, 426–441.
+[87] DimitriosRafailidisandFabioCrestani.2017.Acollaborativerankingmodelforcross-domainrecommendations.In
+Proceedings of the ACM on Conference on Information and Knowledge Management (CIKM’17). ACM, 2263–2266.
+[88] Siting Ren, Sheng Gao, Jianxin Liao, and Jun Guo. 2015. Improving cross-domain recommendation through proba-
+bilistic cluster-level latent factor model. In Proceedings of the 29th AAAI Conference on Artificial Intelligence. AAAI
+Press, 4200–4201.
+[89] Francesco Ricci, Lior Rokach, and Bracha Shapira (Eds.). 2015. Recommender Systems Handbook. Springer.
+[90] Shaghayegh Sahebi and Peter Brusilovsky. 2015. It takes two to tango: An exploration of domain pairs for cross-
+domain collaborative filtering. InProceedings of the 9th ACM Conference on Recommender Systems (RecSys’15).ACM,
+131–138.
+[91] Shaghayegh Sahebi, Peter Brusilovsky, and Vladimir Bobrokov. 2017. Cross-domain recommendation for large-
+scale data. In Proceedings of the 1st Workshop on Intelligent Recommender Systems by Knowledge Transfer & Learn-
+ing co-located with ACM Conference on Recommender Systems (RecSys’17), CEUR Workshop Proceedings, Vol 1887.
+CEUR-WS.org, 9–15.
+[92] Yue Shi, Martha A. Larson, and Alan Hanjalic. 2011. Tags as bridges between domains: Improving recommendation
+with tag-induced cross-domain collaborative filtering. In Proceedings of the 19th International Conference on User
+Modeling, Adaption and Personalization (UMAP’11), Lecture Notes in Computer Science, Vol. 6787. Springer, 305–316.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 38 ---
+42:38 T. Zang et al.
+[93] KaiShu,SuhangWang,JiliangTang,YilinWang,andHuanLiu.2018.CrossFire:Crossmediajointfriendanditemrec-
+ommendations. InProceedings of the 11th ACM International Conference on Web Search and Data Mining (WSDM’18).
+ACM, 522–530.
+[94] Ajit Paul Singh and Geoffrey J. Gordon. 2008. Relational learning via collective matrix factorization. In Proceedings
+of the 14th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining. ACM, 650–658.
+[95] TianhangSong,ZhaohuiPeng,SenzhangWang,WenjingFu,XiaoguangHong,andPhilipS.Yu.2017.Review-based
+cross-domainrecommendationthroughjointtensorfactorization.InProceedingsofthe22ndInternationalConference
+onDatabaseSystemsforAdvancedApplications(DASFAA’17),LectureNotesinComputerScience,Vol.10177.Springer,
+525–540.
+[96] Shulong Tan, Jiajun Bu, Xuzhen Qin, Chun Chen, and Deng Cai. 2014. Cross domain recommendation based on
+multi-type media fusion. Neurocomputing 127 (2014), 124–134.
+[97] Tianxin Wang, Fuzhen Zhuang, Zhiqiang Zhang, Daixin Wang, Jun Zhou, and Qing He. 2021. Low-dimensional
+alignmentforcross-domainrecommendation.InProceedingsofthe30thACMInternationalConferenceonInformation
+and Knowledge Management (CIKM’21). ACM, 3508–3512.
+[98] Xiang Wang, Xiangnan He, Liqiang Nie, and Tat-Seng Chua. 2017. Item silk road: Recommending items from in-
+formation domains to social users. In Proceedings of the 40th International ACM SIGIR Conference on Research and
+Development in Information Retrieval. ACM, 185–194.
+[99] XinghuaWang,ZhaohuiPeng,SenzhangWang,PhilipS.Yu,WenjingFu,andXiaoguangHong.2018.Cross-domain
+recommendationforcold-startusersvianeighborhoodbasedfeaturemapping.InProceedingsofthe23rdInternational
+ConferenceonDatabaseSystemsforAdvancedApplications(DASFAA’18),LectureNotesinComputerScience,Vol.10827.
+Springer, 158–165.
+[100] Yaqing Wang, Chunyan Feng, Caili Guo, Yunfei Chu, and Jenq-Neng Hwang. 2019. Solving the sparsity problem in
+recommendations via cross-domain itemembeddingbased onco-clustering. InProceedings of the12th ACMInterna-
+tional Conference on Web Search and Data Mining (WSDM’19). ACM, 717–725.
+[101] Xin Xin, Zhirun Liu, Chin-Yew Lin, Heyan Huang, Xiaochi Wei, and Ping Guo. 2015. Cross-domain collaborative
+filteringwithreviewtext.InProceedingsofthe24thInternationalJointConferenceonArtificialIntelligence(IJCAI’15).
+AAAI Press, 1827–1834.
+[102] Kun Xu, Yuanzhen Xie, Liang Chen, and Zibin Zheng. 2021. Expanding relationship for cross domain recommenda-
+tion. InProceedings of the 30th ACM International Conference on Information and Knowledge Management (CIKM’21).
+ACM, 2251–2260.
+[103] Huan Yan, Xiangning Chen, Chen Gao, Yong Li, and Depeng Jin. 2019. DeepAPF: Deep attentive probabilistic fac-
+torizationformulti-sitevideorecommendation.InProceedingsofthe28thInternationalJointConferenceonArtificial
+Intelligence (IJCAI’19). ijcai.org, 1459–1465.
+[104] Haoran Yan, Pengpeng Zhao, Fuzhen Zhuang, Deqing Wang, Yanchi Liu, and Victor S. Sheng. 2020. Cross-domain
+recommendation with adversarial examples. InProceedings of the 25th International Conference on Database Systems
+for Advanced Applications(DASFAA’20), Lecture Notes in Computer Science, Vol. 12114. Springer, 573–589.
+[105] Ming Yan, Jitao Sang, and Changsheng Xu. 2015. Unified youtube video recommendation via cross-network collab-
+oration. In Proceedings of the 5th ACM on International Conference on Multimedia Retrieval. ACM, 19–26.
+[106] Chunfeng Yang, Huan Yan, Donghan Yu, Yong Li, and Dah Ming Chiu. 2017. Multi-site user behavior modeling and
+its application in video recommendation. In Proceedings of the 40th International ACM SIGIR Conference on Research
+and Development in Information Retrieval. ACM, 175–184.
+[107] DeqingYang,JingruiHe,HuazhengQin,YanghuaXiao,andWeiWang.2015.Agraph-basedrecommendationacross
+heterogeneousdomains.InProceedingsofthe24thACMInternationalConferenceonInformationandKnowledgeMan-
+agement (CIKM’15). ACM, 463–472.
+[108] HaochaoYing,FuzhenZhuang,Fuzheng Zhang,YanchiLiu,GuandongXu,XingXie,HuiXiong,andJianWu.2018.
+Sequential recommender system based on hierarchical attention networks. In Proceedings of the 27th International
+Joint Conference on Artificial Intelligence (IJCAI’18). ijcai.org, 3926–3932.
+[109] FengYuan,LinaYao,andBoualemBenatallah.2019.DARec:Deepdomainadaptationforcross-domainrecommenda-
+tionviatransferringratingpatterns.InProceedingsofthe28thInternationalJointConferenceonArtificialIntelligence
+(IJCAI’19). ijcai.org, 4227–4233.
+[110] Qian Zhang, Peng Hao, Jie Lu, and Guangquan Zhang. 2019. Cross-domain recommendation with semantic corre-
+lation in tagging systems. In Proceedings of the International Joint Conference on Neural Networks (IJCNN’19). IEEE,
+1–8.
+[111] QianZhang,JieLu,DianshuangWu,andGuangquanZhang.2019.Across-domainrecommendersystemwithkernel-
+induced knowledge transfer for overlapping entities. IEEE Trans. Neural Netw’ Learn. Syst. 30, 7 (2019), 1998–2012.
+[112] Qian Zhang, Dianshuang Wu, Jie Lu, Feng Liu, and Guangquan Zhang. 2017. A cross-domain recommender system
+with consistent information transfer. Decis. Supp. Syst.104 (2017), 49–63.
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+
+--- PAGE 39 ---
+A Survey on CDR: Taxonomies, Methods, and Future Directions 42:39
+[113] QianZhang,DianshuangWu,JieLu,andGuangquanZhang.2018.Cross-domainrecommendationwithprobabilistic
+knowledgetransfer.InProceedingsofthe25thInternationalConferenceonNeuralInformationProcessing(ICONIP’18),
+Lecture Notes in Computer Science, Vol. 11303. Springer, 208–219.
+[114] Yinan Zhang, Yong Liu, Peng Han, Chunyan Miao, Lizhen Cui, Baoli Li, and Haihong Tang. 2020. Learning person-
+alized itemset mapping for cross-domain recommendation. In Proceedings of the 29th International Joint Conference
+on Artificial Intelligence (IJCAI’20). ijcai.org, 2561–2567.
+[115] Zihan Zhang, Xiaoming Jin, Lianghao Li, Guiguang Ding, and Qiang Yang. 2016. Multi-domain active learning for
+recommendation. InProceedings of the 30th AAAI Conference on Artificial Intelligence. AAAI Press, 2358–2364.
+[116] ChengZhao,ChenliangLi,andCongFu.2019.Cross-domainrecommendationviapreferencepropagationgraphnet.
+InProceedingsofthe28thACMInternationalConferenceonInformationandKnowledgeManagement(CIKM’19).ACM,
+2165–2168.
+[117] Cheng Zhao, Chenliang Li, Rong Xiao, Hongbo Deng, and Aixin Sun. 2020. CATN: Cross-domain recommendation
+for cold-start users via aspect transfer network. In Proceedings of the 43rd International ACM SIGIR Conference on
+Research and Development in Information Retrieval (SIGIR’20). ACM, 229–238.
+[118] Lili Zhao, Sinno Jialin Pan, Evan Wei Xiang, Erheng Zhong, Zhongqi Lu, and Qiang Yang. 2013. Active transfer
+learningforcross-systemrecommendation.InProceedingsofthe27thAAAIConferenceonArtificialIntelligence.AAAI
+Press.
+[119] Lili Zhao, Sinno Jialin Pan, and Qiang Yang. 2017. A unified framework of active transfer learning for cross-system
+recommendation.Artif. Intell.245 (2017), 38–55.
+[120] XiaoyunZhao,NingYang,andPhilipS.Yu.2022.Multi-sparse-domaincollaborativerecommendationviaenhanced
+comprehensive aspect preference learning. In Proceedings of the 15th ACM International Conference on Web Search
+and Data Mining (WSDM’22). ACM, 1452–1460.
+[121] Zhi-Lin Zhao, Ling Huang, Chang-Dong Wang, and Dong Huang. 2018. Low-rank and sparse cross-domain recom-
+mendation algorithm. In Proceeedings of the 23rd International Conference on Database Systems for Advanced Appli-
+cations(DASFAA’18), Lecture Notes in Computer Science, Vol. 10827. Springer, 150–157.
+[122] Feng Zhu, Chaochao Chen, Yan Wang, Guanfeng Liu, and Xiaolin Zheng. 2019. DTCDR: A framework for dual-
+target cross-domain recommendation. In Proceedings of the 28th ACM International Conference on Information and
+Knowledge Management (CIKM’19). ACM, 1533–1542.
+[123] Feng Zhu, Yan Wang, Chaochao Chen, Guanfeng Liu, Mehmet A. Orgun, and Jia Wu. 2018. A deep framework
+for cross-domain and cross-system recommendations. In Proceedings of the 27th International Joint Conference on
+Artificial Intelligence (IJCAI’18). ijcai.org, 3711–3717.
+[124] Feng Zhu, Yan Wang, Chaochao Chen, Guanfeng Liu, and Xiaolin Zheng. 2020. A graphical and attentional frame-
+work for dual-target cross-domain recommendation. In Proceedings of the 29th International Joint Conference on Ar-
+tificial Intelligence (IJCAI’20). ijcai.org, 3001–3008.
+[125] FengZhu,YanWang,ChaochaoChen,JunZhou,LongfeiLi,andGuanfengLiu.2021.Cross-domainrecommendation:
+Challenges,progress,andprospects.InProceedingsofthe30thInternationalJointConferenceonArtificialIntelligence
+(IJCAI’21). ijcai.org, 4721–4728.
+[126] FengZhu,YanWang,JunZhou,ChaochaoChen,LongfeiLi,andGuanfengLiu.2021.Aunifiedframeworkforcross-
+domain and cross-system recommendations. arXiv:2108.07976. Retrieved from https://arxiv.org/abs/2108.07976.
+[127] Yongchun Zhu, Kaikai Ge, Fuzhen Zhuang, Ruobing Xie, Dongbo Xi, Xu Zhang, Leyu Lin, and Qing He. 2021.
+Transfer-meta framework for cross-domain recommendation to cold-start users. In Proceedings of the 44th Inter-
+national ACM SIGIR Conference on Research and Development in Information Retrieval (SIGIR/21). ACM, 1813–1817.
+[128] Yongchun Zhu, Zhenwei Tang, Yudan Liu, Fuzhen Zhuang, Ruobing Xie, Xu Zhang, Leyu Lin, and Qing He. 2022.
+Personalizedtransferofuserpreferencesforcross-domainrecommendation.InProceedingsofthe15thACMInterna-
+tional Conference on Web Search and Data Mining (WSDM’22). ACM, 1507–1515.
+Received 16 August 2021; revised 21 March 2022; accepted 28 June 2022
+ACM Transactions on Information Systems, Vol. 41, No. 2, Article 42. Publication date: December 2022.
+

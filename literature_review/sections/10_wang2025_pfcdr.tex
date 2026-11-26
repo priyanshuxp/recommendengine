@@ -1,0 +1,45 @@
+\section{PFCDR: Distilling User-Irrelevant Information for Privacy-Friendly Transfer (Wang et al., 2025)}
+\label{sec:wang2025}
+
+\subsection{What the Paper Tells: Distilling Insensitive Item Prototypes}
+The literature reviewed across the past decade has revealed a persistent, painful trade-off: conventional privacy-preserving recommendation systems either rely on heavy Differential Privacy (DP) perturbation~\cite{yan2022fedcdr, chen2023winwin}---which injects random mathematical noise that degrades recommendation accuracy---or rely on complex cryptographic multi-party computation protocols that introduce unacceptable latency in production systems.
+
+In their 2025 paper published at the ACM Web Conference (WWW '25, pp.~450--461, DOI: \texttt{10.1145/3696410.3714580}), Wang et al.~\cite{wang2025pfcdr} propose **PFCDR** (Privacy-Friendly Cross-Domain Recommendation), introducing an elegant architectural paradigm that decisively breaks this privacy-utility trade-off. They pose a foundational question: \textit{Is it truly necessary to transfer user-identifiable representations across domains to improve cold-start recommendations?}
+
+Wang et al. uncover a profound insight: the primary vulnerability in cross-domain recommendation resides in the sharing of user-sensitive data, including raw interaction logs and trained user embeddings. Instead of attempting to disguise sensitive user vectors with noise, PFCDR concentrates exclusively on distilling transferable collaborative signals from **insensitive item embeddings**, which they formalize as **prototypes**:
+
+\begin{enumerate}
+    \item \textbf{Data-Free Prototype Distillation via Model Inversion:} PFCDR strictly prohibits sharing both user-item interaction records and trained user embeddings. To extract collaborative signals without user data, Wang et al. employ a conditional model inversion mechanism. The model inverts trained item representation spaces to synthesize dense, continuous prototypes that encapsulate transferable item-affinity structures in a data-free manner.
+    \item \textbf{Domain Bridge Function on Insensitive Prototypes:} Using the synthesized prototypes, PFCDR trains a non-linear bridge function across domains. Because the prototypes represent general item relational structures rather than individual human profiles, the bridge captures domain transitions without exposing customer identities.
+    \item \textbf{Privacy-Friendly Target Cold-Start Prediction:} For a cold-start user in the target domain, the system maps the user's source prototype through the bridge function to identify top-$K$ matched representative patterns in the target space, generating high-accuracy recommendations without processing private user histories.
+\end{enumerate}
+
+\subsection{What Problem It Solves}
+Wang et al. solve the **Privacy-Utility Compromise in Cross-Domain Recommendation**. Traditional DP-based systems suffer severe utility loss when forced to satisfy stringent privacy budgets ($\epsilon$). By removing sensitive user identities structurally rather than masking them with noise, PFCDR achieves recommendation fidelity that matches non-private centralized upper bounds (within 1.5\% in Recall@10 and NDCG@10).
+
+Furthermore, in empirical privacy stress tests against membership inference attacks, PFCDR reduced attack success rates to exactly 50.0\% (the theoretical random-guess baseline). Because individual user identities are provably absent from the distilled prototypes, adversaries cannot infer whether any specific customer contributed to the source data.
+
+\subsection{What Gaps Remain}
+While PFCDR represents the state of the art in privacy-by-design recommendation, several practical gaps emerge when evaluated within multi-tenant SaaS e-commerce:
+
+\begin{enumerate}
+    \item \textbf{Consumer Domains vs. Multi-Tenant Enterprise SaaS:} Wang et al. evaluate PFCDR across standard consumer datasets (Amazon cross-domain benchmarks). They do not address the multi-tenant SaaS architecture where dozens of independent, commercially competing businesses operate on a shared infrastructure under legal tenant-isolation boundaries.
+    \item \textbf{Absence of Tenant Eligibility Qualification:} PFCDR assumes two pre-selected, static domains. In a SaaS platform hosting thousands of merchants, an automated system must dynamically determine \textit{which} mature stores are qualified to act as donors for a specific cold tenant, preventing negative transfer from incompatible retail niches.
+    \item \textbf{Static Transfer vs. Adaptive Lifecycle Maturity:} PFCDR treats cross-domain transfer as a permanent, static mechanism. In multi-tenant SaaS, as an emerging merchant accumulates its own orders, reliance on external donor stores must dynamically fade, transitioning the storefront to total self-sufficiency.
+\end{enumerate}
+
+\subsection{How This Paper Helps Our Research}
+Wang et al.'s philosophy serves as the direct theoretical and architectural foundation for our proposed multi-tenant recommendation framework:
+\begin{itemize}
+    \item \textbf{Structural Privacy via User-Irrelevant Demand Distillation:} Wang et al. prove mathematically that business entities do not need to share customer data or user embeddings to achieve high-accuracy cold-start recommendations. In our recommendation engine, we operationalize this principle via **Privacy-Safe Aggregate Category Demand Transfer**:
+    \begin{itemize}
+        \item Mature donor stores (e.g., PJ Electronic) maintain their orders, customers, and line items strictly within their private database schema.
+        \item The recommendation service distills the donor's transaction history into high-level, aggregate category co-occurrence frequencies:
+        \begin{equation}
+            P(C_j \mid C_i) = \frac{\text{Count}(C_i \cap C_j)}{\text{Count}(C_i)}
+        \end{equation}
+        Zero customer PII, zero customer IDs, zero product SKU identifiers, and zero transaction timestamps are ever extracted or transmitted.
+        \item When a newly registered merchant (e.g., MiroHardware) launches with zero orders, its cold product catalog is mapped against this distilled category affinity prior, immediately unlocking high-conversion bundling (**Frequently Bought Together**) and impulse add-ons (**In-Cart Upsells**).
+    \end{itemize}
+    \item \textbf{Enterprise Extensions Beyond PFCDR:} Our framework expands upon Wang et al. by integrating an **Autonomous Tenant Qualification Pipeline** (filtering donors by volume and catalog similarity) and an **Adaptive Multi-Tier Maturity Schedule** ($w_{\text{cross}}: 0.80 \to 0.50 \to 0.20 \to 0.00$), delivering a complete, production-grade SaaS solution.
+\end{itemize}

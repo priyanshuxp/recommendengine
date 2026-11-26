@@ -1,0 +1,36 @@
+\section{A Federated Recommender System for Online Services (Tan et al., 2020)}
+\label{sec:tan2020}
+
+\subsection{What the Paper Tells: The Decentralized RecSys Paradigm}
+The work by Tan et al.~\cite{tan2020federated}, presented at the 14th ACM Conference on Recommender Systems (RecSys '20), is one of the earliest production-grade systems to reconcile machine learning recommendation with decentralized data privacy. Developed at WeBank and built upon the open-source FATE framework, Tan et al. introduced **FedRecSys**---an end-to-end federated recommender architecture designed to bridge decentralized data silos without requiring parties to pool their raw user records.
+
+The core premise articulated by Tan et al. is that recommender systems are inherently data-driven: recommendation precision scales with the volume, diversity, and velocity of interaction signals available during training. However, under modern data privacy legislation such as the General Data Protection Regulation (GDPR), transmitting user profiles, clickstreams, or purchase histories to a centralized third-party server is prohibited.
+
+To overcome this, FedRecSys introduces a four-layer architecture:
+\begin{enumerate}
+    \item \textbf{Data Layer:} Independent distributed storage (HDFS, Hive) where each participating entity manages its own terabyte-scale interaction logs, customer profiles, and product catalogs locally. Real-time querying is powered by local Redis and Elasticsearch caches.
+    \item \textbf{Algorithm Layer:} Adapts standard collaborative filtering algorithms---including Matrix Factorization (MF), Singular Value Decomposition (SVD), Factorization Machines (FM), and Wide \& Deep networks---to federated optimization protocols. Computation is divided between a \textit{Host} (data provider) and a \textit{Guest} (recommender service).
+    \item \textbf{Cryptographic Protocol Layer:} Coordinates secure instance alignment, homomorphic encryption, and secret sharing across nodes, ensuring that intermediate parameter updates can be aggregated without revealing individual interaction values.
+    \item \textbf{Service and Interface Layers:} Delivers coarse-to-fine candidate filtering and real-time inference by dynamically combining partial prediction outputs from participating nodes.
+\end{enumerate}
+
+\subsection{What Problem It Solves}
+FedRecSys directly addresses the **Data Silo Problem** in commercial recommendation environments. In traditional industry deployments, organizations that possess complementary customer signals (e.g., a media application possessing content consumption history and an institutional partner possessing demographic affinity scores) cannot merge their databases due to regulatory constraints and customer trust considerations. 
+
+Tan et al. demonstrate that by synchronizing only encrypted gradient vectors and keeping all raw user feedback resident in local storage, multiple parties can train a joint Factorization Machine or Wide \& Deep model that improves online recommendation utility. In real-world production deployments, the authors demonstrated that federated collaboration achieved an 11\% lift in Click-Through Rate (CTR) and a 22\% increase in average reading duration compared to isolated in-house models.
+
+\subsection{What Gaps Remain}
+While FedRecSys established the feasibility of federated collaborative recommendation, several critical theoretical and practical gaps remain unaddressed:
+
+\begin{enumerate}
+    \item \textbf{Assumption of Pre-Existing User Identifiers:} FedRecSys relies on secure private set intersection (PSI) to align identical users across parties (e.g., using phone numbers or device IDs). In enterprise multi-tenant e-commerce SaaS platforms, independent merchant storefronts maintain completely segregated customer registries and unlinked guest checkout sessions. There is zero shared user identity overlap between two independent store tenants.
+    \item \textbf{Inability to Address Tenant-Level Zero-Shot Cold-Start:} FedRecSys assumes all participating parties are active, warm systems with rich local interaction histories. It offers no solution for a newly onboarded storefront that possesses zero customer clicks and zero purchase records.
+    \item \textbf{Computational and Network Latency Overheads:} Homomorphic encryption and multi-party computation introduce substantial computational overhead. In low-latency e-commerce environments where storefront API response times must remain strictly below 50\,ms, heavy cryptographic parameter synchronization at inference time is impractical.
+\end{enumerate}
+
+\subsection{How This Paper Helps Our Research}
+Tan et al.'s work provides the foundational philosophy for our multi-tenant SaaS recommendation engine:
+\begin{itemize}
+    \item \textbf{Decoupled Tenant Storage by Design:} Our SaaS architecture strictly adopts Tan et al.'s local data principle. Each business tenant's raw orders, customer profiles, and cart sessions remain permanently isolated within their private database schema. The recommendation engine never pools customer PII or raw transaction records onto a centralized data warehouse.
+    \item \textbf{Decoupling Parameter Sharing from Raw Data:} Tan et al. proved that recommendation algorithms can learn from external partners without reading their raw logs. We build directly upon this foundation: instead of exchanging heavy encrypted neural weights across tenant databases, we elevate the knowledge exchange to high-level, aggregate category demand transitions, achieving privacy-by-design without cryptographic latency.
+\end{itemize}

@@ -1,0 +1,6 @@
+branch_id,tenant_id,branch_name,city,state,country,address,pincode,is_active,created_at
+b-pj-001,t-pj-elec-001,PJ Electronics Andheri Flagship,Mumbai,Maharashtra,India,"Linking Road, Andheri West",400053,true,2023-01-20T10:00:00
+b-pj-002,t-pj-elec-001,PJ Electronics Bandra Tech Hub,Mumbai,Maharashtra,India,"Hill Road, Bandra West",400050,true,2023-03-15T12:00:00
+b-miro-001,t-miro-hard-002,MiroHardware Koramangala Store,Bengaluru,Karnataka,India,"80 Feet Rd, 4th Block, Koramangala",560034,true,2024-10-05T09:00:00
+b-snitch-001,t-snitch-cloth-003,Snitch Hauz Khas Flagship,New Delhi,Delhi,India,Village Hauz Khas,110016,true,2023-06-20T11:00:00
+b-snitch-002,t-snitch-cloth-003,Snitch Connaught Place Studio,New Delhi,Delhi,India,Connaught Place Block B,110001,true,2023-09-01T14:00:00

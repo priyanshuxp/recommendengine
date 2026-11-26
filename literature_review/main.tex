@@ -1,0 +1,59 @@
+\documentclass[12pt,a4paper]{article}
+
+% Page formatting
+\usepackage[utf8]{inputenc}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+
+% Font
+\usepackage{times}
+
+% Mathematics and tables
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{graphicx}
+
+% Citations and bibliography
+\usepackage[numbers,sort&compress]{natbib}
+
+% Hyperlinks
+\usepackage[hidelinks]{hyperref}
+
+% Document title and metadata
+\title{
+    \textbf{
+        Literature Review: Adaptive Privacy-Preserving\\
+        Cross-Tenant Knowledge Sharing Framework for\\
+        Cold-Start Recommendations in Multi-Tenant E-commerce SaaS
+    }
+}
+
+\author{\textbf{Priyanshu Jha}}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+% Literature Review Sections
+\input{sections/01_introduction}
+\input{sections/02_tan2020_fedrecsys}
+\input{sections/03_wu2022_fedcdr}
+\input{sections/04_yan2022_fedcdr_ldp}
+\input{sections/05_di2023_mfpcdr}
+\input{sections/06_chen2023_p2fcdr}
+\input{sections/07_zhang2024_ifedrec}
+\input{sections/08_zang2023_survey}
+\input{sections/09_zhang2017_cit}
+\input{sections/10_wang2025_pfcdr}
+\input{sections/11_comparative_synthesis}
+
+\newpage
+% References
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

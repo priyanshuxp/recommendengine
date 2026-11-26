@@ -1,0 +1,50 @@
+\section{Introduction and Research Context}
+\label{sec:intro}
+
+\subsection{The Architecture of Multi-Tenant E-Commerce SaaS}
+Over the past decade, multi-tenant Software-as-a-Service (SaaS) platforms---such as Shopify, BigCommerce, and modular e-commerce engines like VendoKit---have revolutionized how digital commerce is deployed and scaled. Rather than requiring individual merchants to build, host, and maintain isolated hardware and database instances, a multi-tenant architecture enables thousands of independent businesses (tenants) to share a common backend runtime, data pipelines, and application services while maintaining strict logical isolation over their respective storefronts, product catalogs, customer bases, and order histories. Each tenant operates as an autonomous commercial entity with distinct brand identities, inventory configurations, and pricing strategies.
+
+In competitive retail environments, an intelligent recommendation engine is an indispensable revenue driver. Storefront algorithms increase Average Order Value (AOV) by discovering complementary items (\textit{Frequently Bought Together}), reduce bounce rates by suggesting relevant substitutes on Product Detail Pages (\textit{Similar Products}), maximize impulse checkouts (\textit{In-Cart Upsells}), and foster repeat shopper retention (\textit{Personalized Feeds}). However, modern machine learning recommendation algorithms rely almost entirely on abundant, high-density historical interaction logs to discover collaborative relationships.
+
+\subsection{The Tenant-Level Cold-Start Dilemma}
+In conventional recommender systems literature, the cold-start problem is formulated along two primary dimensions:
+\begin{enumerate}
+    \item \textbf{User-Level Cold-Start:} A newly registered shopper arrives at an established store with no personal interaction history, but the platform already has access to millions of existing transactions, mature item embeddings, and active neighbor graphs.
+    \item \textbf{Item-Level Cold-Start:} A new product is introduced into an existing catalog with zero ratings or purchases, but active shoppers continue to browse surrounding items, allowing models to infer placement from collaborative neighborhood updates.
+\end{enumerate}
+
+In enterprise multi-tenant SaaS platforms, newly onboarded merchants encounter a far more severe, structural bottleneck that we define as \textbf{tenant-level cold-start}. When a brand-new merchant launches an online storefront, the platform faces a complete operational data void:
+\begin{itemize}
+    \item \textbf{Zero Customer Profiles:} No previous shoppers have registered or transacted on the domain.
+    \item \textbf{Zero Historical Orders:} No basket co-occurrence records exist to compute support, confidence, or collaborative item-item embeddings.
+    \item \textbf{Zero Interaction Signals:} No clickstreams or add-to-cart events are available to initialize collaborative filtering matrices.
+\end{itemize}
+
+Under standard matrix factorization, collaborative filtering, or neural recommendation pipelines, the newly launched store cannot generate meaningful bundles, social proof, or personalized recommendations on day one.
+
+Meanwhile, the hosting SaaS ecosystem may already support dozens of mature, established merchants within the same or complementary retail sectors (e.g., consumer electronics, home hardware, or fashion apparel) who have accumulated years of rich transactional interactions. A natural, intuitive proposition is that the collective commercial intelligence embedded within mature stores could help bootstrap newly onboarded merchants.
+
+\subsection{The Confidentiality and Commercial Privacy Barrier}
+Directly centralizing or pooling customer interaction logs across independent business tenants is strictly prohibited in enterprise SaaS due to three non-negotiable boundaries:
+\begin{enumerate}
+    \item \textbf{Commercial Competitiveness:} Merchants operating on the same SaaS infrastructure are frequently direct market rivals (e.g., competing computer and electronics retailers). No merchant will consent to sharing proprietary sales volumes, supplier margins, or high-velocity basket configurations with prospective competitors.
+    \item \textbf{Regulatory Privacy Compliance:} Consumer privacy frameworks, including the European Union's General Data Protection Regulation (GDPR) and regional data protection mandates, legally prohibit pooling personally identifiable information (PII), customer identifiers, or cross-site tracking cookies across distinct legal entities without explicit consent.
+    \item \textbf{Multi-Tenant Architectural Isolation:} Enterprise multi-tenant databases enforce rigorous schema-level or tenant-key isolation policies. Any data leakage across tenant boundaries violates platform integrity and enterprise service-level agreements.
+\end{enumerate}
+
+Therefore, the central research question guiding this literature review and our subsequent framework is:
+\begin{quote}
+\textit{How can independent business tenants in a multi-tenant SaaS ecosystem securely, selectively, and adaptively borrow cross-tenant collective intelligence to eliminate tenant-level cold-start barriers, while guaranteeing complete merchant confidentiality, customer privacy, and immunity to negative transfer?}
+\end{quote}
+
+\subsection{Theoretical Roadmap of the Literature Review}
+To establish the conceptual foundation for solving tenant-level cold-start in multi-tenant SaaS, we review nine foundational and state-of-the-art research papers organized around four theoretical pillars:
+
+\begin{enumerate}
+    \item \textbf{Decentralized Collaborative Recommendation (\S\ref{sec:tan2020}):} How distributed parties can collaboratively train recommendation models without pooling raw customer records onto a central warehouse.
+    \item \textbf{Federated Cross-Domain Transfer and Privacy Guarantees (\S\ref{sec:wu2022}, \S\ref{sec:yan2022}, \S\ref{sec:di2023}, \S\ref{sec:chen2023}):} How knowledge can be transferred across distinct domains using modular architectures, local differential privacy, meta-learning adaptation, and bilateral peer-to-peer gating.
+    \item \textbf{Disentangling Semantic Attributes from Interaction Records (\S\ref{sec:zhang2024}):} How item attributes (titles, categories, descriptions) can be decoupled from interaction histories to provide immediate recommendation capabilities for cold items.
+    \item \textbf{Cross-Domain Taxonomies, Consistent Transfer, and Prototype Distillation (\S\ref{sec:zang2023}, \S\ref{sec:zhang2017}, \S\ref{sec:wang2025}):} A structured analysis of completely non-overlapping transfer scenarios, group-level consistency guarantees, and state-of-the-art information-theoretic distillation that removes user-sensitive identities entirely.
+\end{enumerate}
+
+In the subsequent sections, each paper is examined in detail: analyzing what the paper tells, the precise problem it solves, the remaining theoretical gaps, and how its insights directly empower our adaptive privacy-preserving cross-tenant recommendation framework.

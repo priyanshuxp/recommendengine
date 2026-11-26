@@ -1,0 +1,27 @@
+{
+  "model_version": "v003",
+  "filename": "recommendation_model_v003.joblib",
+  "path": "models\\recommendation_model_v003.joblib",
+  "trained_at": "2026-11-21T17:47:25.507247Z",
+  "training_data_range": {
+    "min_order_date": "2023-03-01 00:00:00",
+    "max_order_date": "2024-11-18 00:00:00"
+  },
+  "evaluation_metrics": {
+    "precision@5": 0.146,
+    "recall@5": 0.4325,
+    "hit_rate@5": 0.685,
+    "ndcg@5": 0.3195,
+    "catalog_coverage": 0.2904,
+    "total_test_samples": 200,
+    "baseline_comparison": {
+      "popularity_precision@5": 0.019,
+      "popularity_recall@5": 0.0475,
+      "popularity_hit_rate@5": 0.095,
+      "popularity_ndcg@5": 0.031,
+      "improvement_over_baseline_pct": 621.05
+    }
+  },
+  "status": "active",
+  "previous_version": "v002"
+}
